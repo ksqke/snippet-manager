@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+web/dist/
+
+# Vite
+.vite/
+web/.vite/
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Generated design exports: keep PNG snapshots, ignore generated code/HTML.
+docs/design/*.html
+docs/design/*.jsx
+
+# OS/editor noise
+.DS_Store
+*.log
