@@ -2,17 +2,39 @@
 
 Менеджер сниппетов кода с полнотекстовым поиском.
 
-**Стек:** Go · PostgreSQL · React · Monaco
+**Стек:** Go 1.26+ · PostgreSQL 16 · React 18 · Monaco
 
 ## Что уже есть
 
-- SQL-миграции для PostgreSQL 16 (`migrations/`): users, snippets, tags, snippet_tags, share_links, stars, FTS/trigram-индексы.
-- Frontend на React 18 + TypeScript + Vite + Tailwind: три ключевых экрана из `docs/design/`.
-- Mock-слой API с типами и TanStack Query — контракт для будущего Go-бэкенда.
+- **Go API** на `net/http` + chi + pgx: auth с JWT/refresh-ротацией, CRUD сниппетов, FTS-поиск, теги, звёздочки, share-ссылки и экспорт.
+- **PostgreSQL 16**: миграции для users, snippets, tags, snippet_tags, share_links, stars, refresh_tokens; FTS и trigram-индексы.
+- **Frontend** на React 18 + TypeScript + Vite + Tailwind: три ключевых экрана из `docs/design/`.
+- Mock-слой фронтенда пока не подключён к API — это следующий шаг.
 
 ## Quickstart
 
-### Frontend
+### 1. База и API
+
+```bash
+docker compose up -d postgres
+docker compose run --rm migrate
+cp .env.example .env     # при желании задайте свои JWT-секреты
+make run
+```
+
+API: http://localhost:8080 · healthcheck: http://localhost:8080/healthz
+
+Если порты заняты: `POSTGRES_PORT=55432 API_PORT=8082 docker compose up --build -d`.
+
+Либо всё сразу в Docker:
+
+```bash
+docker compose up --build -d
+```
+
+Остановить: `docker compose down`.
+
+### 2. Frontend
 
 ```bash
 cd web
@@ -22,66 +44,133 @@ pnpm dev
 
 Приложение: http://localhost:5173
 
-```bash
-pnpm typecheck   # tsc --noEmit
-pnpm build       # production-сборка в web/dist
-pnpm preview     # локальный просмотр production-сборки
-```
-
-### Миграции
-
-Нужен PostgreSQL 16 с доступным расширением `pg_trgm`.
+### 3. Проверки
 
 ```bash
-migrate -path migrations -database "$DATABASE_URL" up
-migrate -path migrations -database "$DATABASE_URL" down 1
+make test          # go test ./...
+make test-race     # go test -race ./...
+make vet           # go vet ./...
+cd web && pnpm typecheck && pnpm build
 ```
+
+## API
+
+База: `/api`. Ошибки — **RFC 7807** (`application/problem+json`).
+
+| Метод | Путь | Доступ |
+| --- | --- | --- |
+| `POST` | `/api/auth/register` | public |
+| `POST` | `/api/auth/login` | public |
+| `POST` | `/api/auth/refresh` | refresh-cookie |
+| `GET` | `/api/snippets` | public / optional auth |
+| `POST` | `/api/snippets` | auth |
+| `GET` | `/api/snippets/:idOrSlug` | public / owner |
+| `PATCH` | `/api/snippets/:id` | owner |
+| `DELETE` | `/api/snippets/:id` | owner |
+| `POST` | `/api/snippets/:id/star` | auth |
+| `POST` | `/api/snippets/:id/share` | owner |
+| `GET` | `/api/share/:token` | public |
+| `GET` | `/api/snippets/:id/export?format=file\|gist` | public file / owner gist |
+| `GET` | `/api/tags` | public |
+
+### Auth
+
+- Access-токен: JWT, `Authorization: Bearer …`, TTL 15 минут.
+- Refresh: HttpOnly-cookie, TTL 7 дней, `Path=/api/auth`, `SameSite=Lax`.
+- Refresh-ротация: в БД хранится только SHA-256 хеш текущего refresh-токена; после `/refresh` старый токен становится недействительным. Повторное использование — `401`.
+- Пароли — bcrypt (cost настраивается).
+
+### Search
+
+`GET /api/snippets` принимает:
+
+- `q` — FTS `websearch_to_tsquery('simple', …)` по `search_vector` + `ILIKE` fallback по `title/description/code`;
+- `language` — ISO-код (`go`, `typescript`, `py`…);
+- `tags` — через запятую, **AND**-семантика;
+- `author` — username;
+- `scope` — `all` (public feed), `mine`, `starred`;
+- `sort` — `best` (relevance; alias `relevance`), `newest` (alias `date`), `stars`, `title`;
+- `cursor` — opaque keyset-cursor из `next_cursor`;
+- `limit` — 1–100, по умолчанию 20.
+
+Ответ:
+
+```json
+{
+  "items": [],
+  "next_cursor": null,
+  "total": 0
+}
+```
+
+### Пример
+
+```bash
+# register
+curl -sS -c /tmp/snip.cookies \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"alex@example.com","username":"alexr","password":"correct-horse-battery"}' \
+  http://localhost:8080/api/auth/register
+
+# login and capture access token
+TOKEN=$(curl -sS -H 'Content-Type: application/json' \
+  -d '{"email":"alex@example.com","password":"correct-horse-battery"}' \
+  http://localhost:8080/api/auth/login | jq -r .access_token)
+
+# create and search
+curl -sS -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"title":"useDebouncedValue","description":"SSR-safe hook","code":"export const x = 1\n","language":"typescript","visibility":"public","tags":["react","hooks"]}' \
+  http://localhost:8080/api/snippets
+
+curl -sS 'http://localhost:8080/api/snippets?q=debounce&sort=best&limit=10'
+```
+
+## Конфигурация
+
+Все переменные читаются из окружения; локально подхватывается `.env` (см. `.env.example`).
+
+| Переменная | Default | Назначение |
+| --- | --- | --- |
+| `APP_ENV` | `development` | `production` включает JSON-логи и строгую проверку секретов |
+| `HTTP_ADDR` | `:8080` | адрес API |
+| `DATABASE_URL` | local postgres | pgx DSN |
+| `JWT_ACCESS_SECRET` / `JWT_REFRESH_SECRET` | dev defaults | обязательно задать в production |
+| `ACCESS_TOKEN_TTL` / `REFRESH_TOKEN_TTL` | `15m` / `168h` | TTL токенов |
+| `BCRYPT_COST` | `12` | стоимость bcrypt |
+| `COOKIE_SECURE` | `false` | `true` в production |
+| `CORS_ORIGINS` | localhost:5173 | origins для фронтенда |
+| `PUBLIC_BASE_URL` | `http://localhost:5173` | база для share-ссылок |
+| `SHARE_TOKEN_TTL` | `168h` | дефолтный TTL share-ссылки |
+| `GITHUB_TOKEN` | — | серверный токен для Gist-экспорта |
+
+## Структура backend
+
+```text
+cmd/api/                 # composition root, graceful shutdown
+internal/
+  api/                   # chi router, healthcheck, CORS
+  auth/                  # users, bcrypt, JWT, refresh rotation, middleware
+  snippet/               # model, service, PostgreSQL repository, handlers
+  search/                # FTS query builder, filters, keyset cursor
+  share/                 # share tokens, TTL, public resolution
+  export/                # file export + GitHub Gist client
+  platform/
+    config/              # env config
+    db/                  # pgxpool
+    httpx/               # JSON + RFC 7807 helpers
+    apperr/              # API-facing errors
+    logger/              # slog
+    middleware/          # request logging, panic recovery
+migrations/              # golang-migrate up/down
+```
+
+Слои: `handler → service → repository`; сервисы тестируются на in-memory fake-репозиториях.
 
 ## Frontend
 
-### Маршруты
-
-| Маршрут | Экран |
-| --- | --- |
-| `/` | Discover: поиск, фильтры по языку/тегу, сортировка, cursor-пагинация |
-| `/?scope=mine` | Мои сниппеты (включая приватные) |
-| `/?scope=starred` | Избранное |
-| `/new` | Новый сниппет |
-| `/snippets/:id/edit` | Редактор сниппета |
-| `/s/:slug` | Публичная страница сниппета |
-
-Фильтры и поисковый запрос синхронизированы с URL и доступны по ссылке.
-
-### Архитектура
-
-```text
-web/src/
-  app/                    # провайдеры, роутер, query client, UI-store
-  components/
-    brand/                # логотип и wordmark
-    layout/               # app shell, sidebar, topbar, user menu
-    ui/                   # shadcn-style примитивы: button, input, select, toast, dialog
-  features/
-    discover/             # поиск, фильтры, результаты
-    snippets/             # карточка сниппета, code preview, query hooks и mutations
-    editor/               # Monaco, chrome редактора, details panel, draft hook
-    public-snippet/       # публичная страница, code viewer, related
-  data/                   # демо-данные
-  hooks/                  # debounce, hotkey, clipboard, document title
-  lib/                    # форматирование, языки, Prism, cn
-  services/snippets.ts    # mock API (in-memory)
-  types/                  # доменные типы
-```
-
-- **Server state:** TanStack Query — кеш, infinite query для поиска, optimistic star, инвалидация после save/delete.
-- **URL state:** `useSearchParams` — `q`, `language`, `tags`, `sort`, `scope`, `author`.
-- **UI state:** Zustand — мобильный drawer сайдбара.
-- **Редактор:** Monaco Editor лениво загружается только на `/new` и `/snippets/:id/edit`; превью и публичная страница используют Prism.
-- **Дизайн-система:** токены в `tailwind.config.ts`, примитивы в `components/ui`, никаких «магических» цветов в разметке без необходимости.
-
-### Mock API
-
-`web/src/services/snippets.ts` реализует контракт поиска/чтения/создания/обновления/удаления, share-ссылки и звёздочек. Данные живут в памяти и сбрасываются при перезагрузке страницы. При появлении Go API заменяется реализация сервиса, компоненты и query hooks остаются.
+Маршруты: `/`, `/?scope=mine`, `/?scope=starred`, `/new`, `/snippets/:id/edit`, `/s/:slug`.
+Архитектура, дизайн-система и mock API описаны в [web/src](web/src) и [tailwind.config.ts](web/tailwind.config.ts). Сейчас фронтенд работает на in-memory mock-данных; контракт API совпадает с backend-эндпоинтами.
 
 ## Дизайн
 
@@ -93,9 +182,11 @@ web/src/
 
 ## Вне текущего среза
 
-- Go API и auth (JWT/refresh) — следующие шаги.
-- GitHub Gist / import, коллекции, Pro-план, follow, лицензии — сознательно не реализованы: их нет в `docs/*.md`.
-- Пароль на share-ссылку — поле в БД есть, UI появится вместе с API.
+- Подключение фронтенда к API и auth-сессия в UI.
+- Пароль на share-ссылку: поле `password_hash` есть в БД, API/UI ещё нет.
+- Per-user GitHub OAuth для Gist: сейчас используется серверный `GITHUB_TOKEN`.
+- Logout / `GET /api/auth/me`, rate limiting, seed-скрипт.
+- Meilisearch-режим (`SEARCH_ENGINE`), описанный в `docs/BENCHMARK.md`.
 
 ## Docs
 
