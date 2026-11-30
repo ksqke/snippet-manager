@@ -55,8 +55,18 @@ func NewRouter(deps Dependencies) http.Handler {
 		httpx.WriteProblem(w, r, apperr.New(http.StatusMethodNotAllowed, "Method Not Allowed", "This method is not allowed for the route."))
 	})
 
+	router.Get("/", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/docs", http.StatusFound)
+	})
 	router.Get("/healthz", healthHandler(deps.DB))
 	router.Get("/readyz", healthHandler(deps.DB))
+
+	// Scalar API reference and the OpenAPI document it renders.
+	router.Get("/docs", scalarDocsHandler)
+	router.Get("/docs/", scalarDocsHandler)
+	router.Get("/api/docs", scalarDocsHandler)
+	router.Get("/api/docs/", scalarDocsHandler)
+	router.Get("/openapi.yaml", openAPISpecHandler)
 
 	router.Route("/api", func(api chi.Router) {
 		api.Post("/auth/register", deps.Auth.Register)

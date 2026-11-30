@@ -1,0 +1,812 @@
+openapi: 3.0.3
+info:
+  title: snip. API
+  version: 1.0.0
+  description: |
+    REST API for a code-snippet manager: JWT auth with rotated refresh cookies,
+    full-text search over PostgreSQL, tags, stars, share links and export.
+
+    **Access tokens** are sent as `Authorization: Bearer <token>`.
+    **Refresh tokens** live in the HttpOnly `snip_refresh` cookie and rotate on
+    every `/api/auth/refresh` call.
+
+    Errors use RFC 7807 (`application/problem+json`).
+  contact:
+    name: snip.
+servers:
+  - url: http://localhost:8080
+    description: Local development
+tags:
+  - name: System
+  - name: Auth
+  - name: Snippets
+  - name: Search
+  - name: Sharing
+  - name: Tags
+  - name: Export
+security: []
+paths:
+  /healthz:
+    get:
+      tags: [System]
+      summary: Health and database readiness
+      responses:
+        '200':
+          description: Service and database are reachable.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /api/auth/register:
+    post:
+      tags: [Auth]
+      summary: Create an account
+      description: Sets the HttpOnly refresh cookie on success.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+            example:
+              email: alex@example.com
+              username: alexr
+              password: correct-horse-battery
+      responses:
+        '201':
+          description: Account created.
+          headers:
+            Set-Cookie:
+              description: HttpOnly refresh cookie (`snip_refresh`).
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Validation'
+
+  /api/auth/login:
+    post:
+      tags: [Auth]
+      summary: Sign in
+      description: Sets a fresh HttpOnly refresh cookie on success.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            example:
+              email: alex@example.com
+              password: correct-horse-battery
+      responses:
+        '200':
+          description: Signed in.
+          headers:
+            Set-Cookie:
+              description: HttpOnly refresh cookie (`snip_refresh`).
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/Validation'
+
+  /api/auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Rotate the refresh cookie and issue a new access token
+      description: |
+        The previous refresh token is invalidated. Reusing it returns `401`.
+      security:
+        - refreshCookie: []
+      responses:
+        '200':
+          description: Rotated token pair.
+          headers:
+            Set-Cookie:
+              description: Rotated HttpOnly refresh cookie.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/snippets:
+    get:
+      tags: [Snippets, Search]
+      summary: Search and list snippets
+      description: |
+        Public feed by default. Use `scope=mine` or `scope=starred` with a
+        bearer token for personal views. Cursor pagination is keyset-based.
+      security:
+        - {}
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Query'
+        - $ref: '#/components/parameters/Language'
+        - $ref: '#/components/parameters/Tags'
+        - $ref: '#/components/parameters/Author'
+        - $ref: '#/components/parameters/Scope'
+        - $ref: '#/components/parameters/Sort'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: A page of snippets.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SnippetList'
+              example:
+                items:
+                  - id: 4a1f4a8e-9a4d-4f7e-8f4d-4a5a2f6f8a11
+                    slug: use-debounced-value
+                    title: useDebouncedValue
+                    description: SSR-safe debounced value hook.
+                    code: "export function useDebouncedValue() {}\n"
+                    language: typescript
+                    visibility: public
+                    tags: [react, hooks, ssr]
+                    author:
+                      id: b0c4404a-3f77-4d68-8e5b-7c06fbf4b5ca
+                      username: alexr
+                    stars: 342
+                    starred: false
+                    created_at: '2026-11-12T09:00:00Z'
+                    updated_at: '2026-11-29T14:20:00Z'
+                next_cursor: null
+                total: 1
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/Validation'
+
+    post:
+      tags: [Snippets]
+      summary: Create a snippet
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSnippetRequest'
+            example:
+              title: useDebouncedValue
+              description: SSR-safe hook that returns a debounced copy of a value.
+              code: "import { useEffect, useState } from 'react';\n"
+              language: typescript
+              visibility: public
+              tags: [react, hooks, ssr]
+      responses:
+        '201':
+          description: Snippet created.
+          headers:
+            Location:
+              description: Canonical resource path.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Snippet'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/Validation'
+
+  /api/snippets/{id}:
+    get:
+      tags: [Snippets]
+      summary: Get a snippet by id or slug
+      security:
+        - {}
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/SnippetRef'
+      responses:
+        '200':
+          description: Snippet.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Snippet'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [Snippets]
+      summary: Update a snippet
+      description: Partial update; only the owner may edit.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/SnippetId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateSnippetRequest'
+      responses:
+        '200':
+          description: Updated snippet.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Snippet'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Validation'
+    delete:
+      tags: [Snippets]
+      summary: Delete a snippet
+      description: Deletes the snippet and cascades tags, stars and share links.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/SnippetId'
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/snippets/{id}/star:
+    post:
+      tags: [Snippets]
+      summary: Toggle a star
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/SnippetId'
+      responses:
+        '200':
+          description: New star state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StarResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/snippets/{id}/share:
+    post:
+      tags: [Sharing]
+      summary: Create a share link
+      description: The owner can create a time-limited public share link.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/SnippetId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateShareRequest'
+      responses:
+        '201':
+          description: Share link created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShareLinkResponse'
+              example:
+                url: http://localhost:5173/share/6FLiayEluSqA3VTmzvfWeApJWj3Z_cgZOQlx6ZlV-2o
+                token: 6FLiayEluSqA3VTmzvfWeApJWj3Z_cgZOQlx6ZlV-2o
+                expires_at: '2026-12-02T02:14:07Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Validation'
+
+  /api/share/{token}:
+    get:
+      tags: [Sharing]
+      summary: Resolve a public share link
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Shared snippet, read-only.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShareResolved'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/tags:
+    get:
+      tags: [Tags]
+      summary: Autocomplete tags
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+          description: Case-insensitive tag prefix.
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+      responses:
+        '200':
+          description: Public tags ordered by usage.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TagsResponse'
+
+  /api/snippets/{id}/export:
+    get:
+      tags: [Export]
+      summary: Export a snippet
+      description: |
+        `format=file` returns a downloadable source file and is available for
+        public snippets. `format=gist` creates a secret GitHub Gist and requires
+        the owner's bearer token plus a configured server `GITHUB_TOKEN`.
+      security:
+        - {}
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/SnippetId'
+        - name: format
+          in: query
+          schema:
+            type: string
+            enum: [file, gist]
+            default: file
+      responses:
+        '200':
+          description: File download, or the Gist URL for `format=gist`.
+          content:
+            text/plain:
+              schema:
+                type: string
+            application/json:
+              schema:
+                type: object
+                properties:
+                  url:
+                    type: string
+                    format: uri
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '501':
+          description: Gist export is not configured on this server.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token (15 minute TTL).
+    refreshCookie:
+      type: apiKey
+      in: cookie
+      name: snip_refresh
+      description: HttpOnly refresh token cookie (7 day TTL, rotated on refresh).
+
+  parameters:
+    SnippetRef:
+      name: id
+      in: path
+      required: true
+      description: Snippet UUID or slug.
+      schema:
+        type: string
+    SnippetId:
+      name: id
+      in: path
+      required: true
+      description: Snippet UUID.
+      schema:
+        type: string
+        format: uuid
+    Query:
+      name: q
+      in: query
+      description: Full-text query over title, description and code.
+      schema:
+        type: string
+    Language:
+      name: language
+      in: query
+      schema:
+        type: string
+        example: typescript
+    Tags:
+      name: tags
+      in: query
+      description: Comma-separated tags with AND semantics.
+      schema:
+        type: string
+        example: react,hooks
+    Author:
+      name: author
+      in: query
+      schema:
+        type: string
+        example: alexr
+    Scope:
+      name: scope
+      in: query
+      schema:
+        type: string
+        enum: [all, mine, starred]
+        default: all
+    Sort:
+      name: sort
+      in: query
+      schema:
+        type: string
+        enum: [best, relevance, newest, date, stars, title]
+        default: best
+    Cursor:
+      name: cursor
+      in: query
+      description: Opaque keyset cursor from `next_cursor`.
+      schema:
+        type: string
+    Limit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+
+  responses:
+    BadRequest:
+      description: Malformed request body or parameters.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthorized:
+      description: Authentication is required or the token is invalid.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: Authenticated, but not allowed to perform the action.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: Resource does not exist or is not visible.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Conflict:
+      description: Unique field conflict.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Validation:
+      description: Request validation failed.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    ServiceUnavailable:
+      description: Database is not reachable.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+
+  schemas:
+    Problem:
+      type: object
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+          example: about:blank
+        title:
+          type: string
+          example: Validation failed
+        status:
+          type: integer
+          example: 422
+        detail:
+          type: string
+        instance:
+          type: string
+          example: /api/snippets
+        errors:
+          type: object
+          additionalProperties:
+            type: string
+          example:
+            title: Title is required.
+
+    RegisterRequest:
+      type: object
+      required: [email, username, password]
+      properties:
+        email:
+          type: string
+          format: email
+        username:
+          type: string
+          pattern: '^[a-z0-9_]{3,32}$'
+          description: Lowercase letters, digits and underscores.
+        password:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 72
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+
+    User:
+      type: object
+      required: [id, email, username, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        username:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+
+    AuthResponse:
+      type: object
+      required: [user, access_token, token_type, expires_in]
+      properties:
+        user:
+          $ref: '#/components/schemas/User'
+        access_token:
+          type: string
+          description: Bearer JWT.
+        token_type:
+          type: string
+          example: Bearer
+        expires_in:
+          type: integer
+          description: Access token lifetime in seconds.
+          example: 900
+
+    Author:
+      type: object
+      required: [id, username]
+      properties:
+        id:
+          type: string
+          format: uuid
+        username:
+          type: string
+
+    Snippet:
+      type: object
+      required:
+        [id, slug, title, description, code, language, visibility, tags, author, stars, starred, created_at, updated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        code:
+          type: string
+        language:
+          type: string
+          example: typescript
+        visibility:
+          type: string
+          enum: [public, private]
+        tags:
+          type: array
+          items:
+            type: string
+        author:
+          $ref: '#/components/schemas/Author'
+        stars:
+          type: integer
+        starred:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    CreateSnippetRequest:
+      type: object
+      required: [title, code, language]
+      properties:
+        title:
+          type: string
+          maxLength: 160
+        description:
+          type: string
+          maxLength: 4000
+        code:
+          type: string
+          description: Source code, up to 256 KiB.
+        language:
+          type: string
+          example: typescript
+        visibility:
+          type: string
+          enum: [public, private]
+          default: private
+        tags:
+          type: array
+          maxItems: 10
+          items:
+            type: string
+
+    UpdateSnippetRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          maxLength: 160
+        description:
+          type: string
+          maxLength: 4000
+        code:
+          type: string
+        language:
+          type: string
+        visibility:
+          type: string
+          enum: [public, private]
+        tags:
+          type: array
+          maxItems: 10
+          items:
+            type: string
+
+    SnippetList:
+      type: object
+      required: [items, next_cursor, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Snippet'
+        next_cursor:
+          type: string
+          nullable: true
+          description: Pass as `cursor` to fetch the next page; `null` when done.
+        total:
+          type: integer
+
+    StarResponse:
+      type: object
+      required: [starred, stars]
+      properties:
+        starred:
+          type: boolean
+        stars:
+          type: integer
+
+    CreateShareRequest:
+      type: object
+      properties:
+        expires_in_hours:
+          type: integer
+          minimum: 1
+          maximum: 720
+          default: 168
+
+    ShareLinkResponse:
+      type: object
+      required: [url, token, expires_at]
+      properties:
+        url:
+          type: string
+          format: uri
+        token:
+          type: string
+        expires_at:
+          type: string
+          format: date-time
+
+    ShareResolved:
+      type: object
+      required: [snippet, expires_at]
+      properties:
+        snippet:
+          $ref: '#/components/schemas/Snippet'
+        expires_at:
+          type: string
+          format: date-time
+
+    Tag:
+      type: object
+      required: [name, count]
+      properties:
+        name:
+          type: string
+        count:
+          type: integer
+
+    TagsResponse:
+      type: object
+      required: [tags]
+      properties:
+        tags:
+          type: array
+          items:
+            $ref: '#/components/schemas/Tag'
