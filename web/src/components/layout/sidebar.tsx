@@ -32,7 +32,6 @@ export function Sidebar({ onNavigate }: SidebarProps) {
     .filter(Boolean)
 
   const navCounts: Record<string, number | undefined> = {
-    all: statsQuery.data?.publicSnippets,
     mine: statsQuery.data?.mySnippets,
     starred: statsQuery.data?.starred,
   }

@@ -63,7 +63,7 @@ export function CodeViewer({ snippet }: { snippet: Snippet }) {
       <div className="dark-scroll flex h-[400px] overflow-auto bg-code-bg py-3">
         <div
           aria-hidden
-          className="w-[52px] shrink-0 select-none pr-4 text-right font-mono text-[10.5px] leading-[19px] text-code-ghost"
+          className="sticky left-0 z-10 w-[52px] shrink-0 select-none bg-code-bg pr-4 text-right font-mono text-[10.5px] leading-[19px] text-code-ghost"
         >
           {Array.from({ length: lines }).map((_, index) => (
             <div key={index} className="h-[19px]">
