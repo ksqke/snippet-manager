@@ -1,0 +1,11 @@
+.git
+.gitignore
+.github
+docs
+web
+tmp
+bin
+*.md
+.env
+.env.*
+!.env.example
