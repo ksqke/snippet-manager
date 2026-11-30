@@ -1,6 +1,6 @@
 Стек
 Слой	Технология	Обоснование
-Backend	Go 1.22+, net/http + chi/echo, pgx	Лёгкий, быстрый, минимум зависимостей
+Backend	Go 1.26+, net/http + chi, pgx	Лёгкий, быстрый, минимум зависимостей
 БД	PostgreSQL 16 + tsvector/pg_trgm	Full-text search из коробки, без отдельного сервиса
 Frontend	React 18 + TypeScript + Vite	Стандарт, быстрая сборка
 Редактор	Monaco Editor (@monaco-editor/react)	Подсветка ~100 языков из коробки, автодополнение
