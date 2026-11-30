@@ -5,7 +5,7 @@ Backend	Go 1.22+, net/http + chi/echo, pgx	Лёгкий, быстрый, мин�
 Frontend	React 18 + TypeScript + Vite	Стандарт, быстрая сборка
 Редактор	Monaco Editor (@monaco-editor/react)	Подсветка ~100 языков из коробки, автодополнение
 UI	TailwindCSS + shadcn/ui	Быстро, аккуратно
-Auth	JWT (access) + refresh-куки, bcrypt	Просто, без сторонних сервисов
+Auth	JWT (access) + refresh-куки с серверной ротацией, bcrypt	Просто, без сторонних сервисов
 Миграции	golang-migrate	Декларативно
 
 Альтернатива Meilisearch — опционально, как «второй режим поиска» для демонстрации бенчмарка (см. раздел 9).
@@ -36,6 +36,9 @@ snippet_tags (snippet_id, tag_id)  -- M2M
 share_links (id, snippet_id, token, expires_at, password_hash nullable)
 
 stars (user_id, snippet_id)
+
+refresh_tokens (id, user_id fk, token_hash unique, expires_at, created_at)
+-- хеши refresh-токенов; старый токен удаляется при ротации
 
 -- индексы
 CREATE INDEX ON snippets USING GIN (search_vector);
