@@ -7,6 +7,7 @@
 ## Что уже есть
 
 - **Go API** на `net/http` + chi + pgx: auth с JWT/refresh-ротацией, CRUD сниппетов, FTS-поиск, теги, звёздочки, share-ссылки и экспорт.
+- **Scalar API reference** на `/docs` и OpenAPI 3.0-спека на `/openapi.yaml`.
 - **PostgreSQL 16**: миграции для users, snippets, tags, snippet_tags, share_links, stars, refresh_tokens; FTS и trigram-индексы.
 - **Frontend** на React 18 + TypeScript + Vite + Tailwind: три ключевых экрана из `docs/design/`.
 - Mock-слой фронтенда пока не подключён к API — это следующий шаг.
@@ -22,7 +23,7 @@ cp .env.example .env     # при желании задайте свои JWT-с�
 make run
 ```
 
-API: http://localhost:8080 · healthcheck: http://localhost:8080/healthz
+API: http://localhost:8080 · healthcheck: http://localhost:8080/healthz · API Reference: http://localhost:8080/docs
 
 Если порты заняты: `POSTGRES_PORT=55432 API_PORT=8082 docker compose up --build -d`.
 
@@ -57,6 +58,8 @@ cd web && pnpm typecheck && pnpm build
 
 База: `/api`. Ошибки — **RFC 7807** (`application/problem+json`).
 
+Интерактивная документация — **Scalar** на [http://localhost:8080/docs](http://localhost:8080/docs); исходная OpenAPI-спека — `/openapi.yaml`. UI подтягивает Scalar с CDN, а спецификация и HTML отдаются самим сервером.
+
 | Метод | Путь | Доступ |
 | --- | --- | --- |
 | `POST` | `/api/auth/register` | public |
@@ -72,6 +75,8 @@ cd web && pnpm typecheck && pnpm build
 | `GET` | `/api/share/:token` | public |
 | `GET` | `/api/snippets/:id/export?format=file\|gist` | public file / owner gist |
 | `GET` | `/api/tags` | public |
+| `GET` | `/docs` | Scalar API reference |
+| `GET` | `/openapi.yaml` | OpenAPI 3.0 spec |
 
 ### Auth
 
@@ -149,7 +154,7 @@ curl -sS 'http://localhost:8080/api/snippets?q=debounce&sort=best&limit=10'
 ```text
 cmd/api/                 # composition root, graceful shutdown
 internal/
-  api/                   # chi router, healthcheck, CORS
+  api/                   # chi router, healthcheck, CORS, Scalar UI, OpenAPI spec
   auth/                  # users, bcrypt, JWT, refresh rotation, middleware
   snippet/               # model, service, PostgreSQL repository, handlers
   search/                # FTS query builder, filters, keyset cursor
@@ -163,6 +168,7 @@ internal/
     logger/              # slog
     middleware/          # request logging, panic recovery
 migrations/              # golang-migrate up/down
+internal/api/openapi.yaml # source-of-truth OpenAPI 3.0 document
 ```
 
 Слои: `handler → service → repository`; сервисы тестируются на in-memory fake-репозиториях.
@@ -190,6 +196,8 @@ migrations/              # golang-migrate up/down
 
 ## Docs
 
+- [API Reference](http://localhost:8080/docs) (Scalar, когда сервер запущен)
+- [OpenAPI spec](internal/api/openapi.yaml)
 - [Концепция](docs/VISION.md)
 - [Архитектура](docs/ARCHITECTURE.md)
 - [Roadmap](docs/ROADMAP.md)
