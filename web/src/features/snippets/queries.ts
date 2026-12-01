@@ -75,10 +75,14 @@ export function useSnippetByIdQuery(id: string | undefined) {
 }
 
 export function useTagsQuery() {
+  const authStatus = useAuthStore((state) => state.status)
+  const viewerID = useAuthStore((state) => state.account?.id ?? 'anonymous')
+
   return useQuery({
-    queryKey: snippetKeys.tags,
+    queryKey: [...snippetKeys.tags, viewerID],
     queryFn: getTags,
-    staleTime: Infinity,
+    enabled: authStatus !== 'loading',
+    staleTime: 60_000,
   })
 }
 
