@@ -11,8 +11,6 @@ import (
 	"github.com/google/uuid"
 )
 
-const tokenIssuer = "snip-api"
-
 const (
 	tokenTypeAccess  = "access"
 	tokenTypeRefresh = "refresh"
@@ -38,14 +36,16 @@ type TokenManager struct {
 	refreshSecret []byte
 	accessTTL     time.Duration
 	refreshTTL    time.Duration
+	issuer        string
 }
 
-func NewTokenManager(accessSecret, refreshSecret string, accessTTL, refreshTTL time.Duration) *TokenManager {
+func NewTokenManager(accessSecret, refreshSecret string, accessTTL, refreshTTL time.Duration, issuer string) *TokenManager {
 	return &TokenManager{
 		accessSecret:  []byte(accessSecret),
 		refreshSecret: []byte(refreshSecret),
 		accessTTL:     accessTTL,
 		refreshTTL:    refreshTTL,
+		issuer:        issuer,
 	}
 }
 
@@ -85,7 +85,7 @@ func (m *TokenManager) sign(user User, tokenType string, issuedAt, expiresAt tim
 		Username:  user.Username,
 		TokenType: tokenType,
 		RegisteredClaims: jwt.RegisteredClaims{
-			Issuer:    tokenIssuer,
+			Issuer:    m.issuer,
 			Subject:   user.ID.String(),
 			ID:        uuid.NewString(),
 			IssuedAt:  jwt.NewNumericDate(issuedAt),
@@ -109,7 +109,7 @@ func (m *TokenManager) parse(raw, expectedType string, secret []byte) (Principal
 			return secret, nil
 		},
 		jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}),
-		jwt.WithIssuer(tokenIssuer),
+		jwt.WithIssuer(m.issuer),
 		jwt.WithExpirationRequired(),
 		jwt.WithLeeway(30*time.Second),
 	)

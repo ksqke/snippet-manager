@@ -62,11 +62,12 @@ func NewRouter(deps Dependencies) http.Handler {
 	router.Get("/readyz", healthHandler(deps.DB))
 
 	// Scalar API reference and the OpenAPI document it renders.
-	router.Get("/docs", scalarDocsHandler)
-	router.Get("/docs/", scalarDocsHandler)
-	router.Get("/api/docs", scalarDocsHandler)
-	router.Get("/api/docs/", scalarDocsHandler)
-	router.Get("/openapi.yaml", openAPISpecHandler)
+	docsHandler := scalarDocsHandler(deps.Config.ScalarCDNURL)
+	router.Get("/docs", docsHandler)
+	router.Get("/docs/", docsHandler)
+	router.Get("/api/docs", docsHandler)
+	router.Get("/api/docs/", docsHandler)
+	router.Get("/openapi.yaml", openAPISpecHandler(deps.Config.PublicAPIURL))
 
 	router.Route("/api", func(api chi.Router) {
 		api.Post("/auth/register", deps.Auth.Register)

@@ -8,22 +8,22 @@ import (
 	"github.com/ksqke/snippet-manager/internal/platform/httpx"
 )
 
-const RefreshCookieName = "snip_refresh"
-
-type Handler struct {
-	service      *Service
-	cookieSecure bool
-	cookieDomain string
-	refreshTTL   time.Duration
+type CookieOptions struct {
+	Name     string
+	Path     string
+	Domain   string
+	Secure   bool
+	SameSite http.SameSite
+	TTL      time.Duration
 }
 
-func NewHandler(service *Service, cookieSecure bool, cookieDomain string, refreshTTL time.Duration) *Handler {
-	return &Handler{
-		service:      service,
-		cookieSecure: cookieSecure,
-		cookieDomain: cookieDomain,
-		refreshTTL:   refreshTTL,
-	}
+type Handler struct {
+	service *Service
+	cookies CookieOptions
+}
+
+func NewHandler(service *Service, cookies CookieOptions) *Handler {
+	return &Handler{service: service, cookies: cookies}
 }
 
 func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
@@ -61,7 +61,7 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
-	if cookie, err := r.Cookie(RefreshCookieName); err == nil && cookie.Value != "" {
+	if cookie, err := r.Cookie(h.cookies.Name); err == nil && cookie.Value != "" {
 		h.service.Logout(r.Context(), cookie.Value)
 	}
 	h.clearRefreshCookie(w)
@@ -69,7 +69,7 @@ func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) Refresh(w http.ResponseWriter, r *http.Request) {
-	cookie, err := r.Cookie(RefreshCookieName)
+	cookie, err := r.Cookie(h.cookies.Name)
 	if err != nil || cookie.Value == "" {
 		h.clearRefreshCookie(w)
 		httpx.WriteProblem(w, r, apperr.Unauthorized("Refresh token is missing."))
@@ -89,26 +89,26 @@ func (h *Handler) Refresh(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) setRefreshCookie(w http.ResponseWriter, token string) {
 	http.SetCookie(w, &http.Cookie{
-		Name:     RefreshCookieName,
+		Name:     h.cookies.Name,
 		Value:    token,
-		Path:     "/api/auth",
-		Domain:   h.cookieDomain,
-		MaxAge:   int(h.refreshTTL.Seconds()),
+		Path:     h.cookies.Path,
+		Domain:   h.cookies.Domain,
+		MaxAge:   int(h.cookies.TTL.Seconds()),
 		HttpOnly: true,
-		Secure:   h.cookieSecure,
-		SameSite: http.SameSiteLaxMode,
+		Secure:   h.cookies.Secure,
+		SameSite: h.cookies.SameSite,
 	})
 }
 
 func (h *Handler) clearRefreshCookie(w http.ResponseWriter) {
 	http.SetCookie(w, &http.Cookie{
-		Name:     RefreshCookieName,
+		Name:     h.cookies.Name,
 		Value:    "",
-		Path:     "/api/auth",
-		Domain:   h.cookieDomain,
+		Path:     h.cookies.Path,
+		Domain:   h.cookies.Domain,
 		MaxAge:   -1,
 		HttpOnly: true,
-		Secure:   h.cookieSecure,
-		SameSite: http.SameSiteLaxMode,
+		Secure:   h.cookies.Secure,
+		SameSite: h.cookies.SameSite,
 	})
 }

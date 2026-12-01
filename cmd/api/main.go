@@ -9,7 +9,6 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
-	"time"
 
 	"github.com/joho/godotenv"
 
@@ -38,7 +37,7 @@ func run() error {
 		return fmt.Errorf("load config: %w", err)
 	}
 
-	log := logger.New(cfg.Env)
+	log := logger.New(cfg.Env, cfg.ServiceName)
 	ctx := context.Background()
 
 	pool, err := db.Open(ctx, cfg.DatabaseURL, cfg.DBMaxConns)
@@ -47,10 +46,17 @@ func run() error {
 	}
 	defer pool.Close()
 
-	tokens := auth.NewTokenManager(cfg.AccessSecret, cfg.RefreshSecret, cfg.AccessTTL, cfg.RefreshTTL)
+	tokens := auth.NewTokenManager(cfg.AccessSecret, cfg.RefreshSecret, cfg.AccessTTL, cfg.RefreshTTL, cfg.JWTIssuer)
 	users := auth.NewPostgresRepository(pool)
 	authService := auth.NewService(users, tokens, cfg.BcryptCost)
-	authHandler := auth.NewHandler(authService, cfg.CookieSecure, cfg.CookieDomain, cfg.RefreshTTL)
+	authHandler := auth.NewHandler(authService, auth.CookieOptions{
+		Name:     cfg.CookieName,
+		Path:     cfg.CookiePath,
+		Domain:   cfg.CookieDomain,
+		Secure:   cfg.CookieSecure,
+		SameSite: cfg.CookieSameSite,
+		TTL:      cfg.RefreshTTL,
+	})
 	authenticator := auth.NewAuthenticator(authService)
 
 	snippets := snippet.NewPostgresRepository(pool)
@@ -78,10 +84,10 @@ func run() error {
 	server := &http.Server{
 		Addr:              cfg.HTTPAddr,
 		Handler:           router,
-		ReadHeaderTimeout: 5 * time.Second,
-		ReadTimeout:       15 * time.Second,
-		WriteTimeout:      30 * time.Second,
-		IdleTimeout:       60 * time.Second,
+		ReadHeaderTimeout: cfg.ReadHeaderTimeout,
+		ReadTimeout:       cfg.ReadTimeout,
+		WriteTimeout:      cfg.WriteTimeout,
+		IdleTimeout:       cfg.IdleTimeout,
 	}
 
 	serverErrors := make(chan error, 1)

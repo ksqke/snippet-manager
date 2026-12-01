@@ -14,7 +14,8 @@ func TestDocsRoutesAreWired(t *testing.T) {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	router := NewRouter(Dependencies{
 		Config: config.Config{
-			CORSOrigins: []string{"http://localhost:5173"},
+			CORSOrigins:  []string{"http://localhost:5173"},
+			ScalarCDNURL: "https://cdn.example/scalar.js",
 		},
 		Logger: log,
 	})

@@ -81,7 +81,7 @@ func (r *memoryRepository) ConsumeRefreshToken(_ context.Context, tokenHash stri
 
 func newTestService() (*Service, *memoryRepository) {
 	repo := newMemoryRepository()
-	tokens := NewTokenManager("test-access-secret", "test-refresh-secret", 15*time.Minute, time.Hour)
+	tokens := NewTokenManager("test-access-secret", "test-refresh-secret", 15*time.Minute, time.Hour, "test-issuer")
 	return NewService(repo, tokens, 4), repo
 }
 

@@ -15,7 +15,7 @@ info:
     name: snip.
 servers:
   - url: http://localhost:8080
-    description: Local development
+    description: API origin
 tags:
   - name: System
   - name: Auth

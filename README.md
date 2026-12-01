@@ -72,6 +72,8 @@ cd web && pnpm typecheck && pnpm build
 
 Интерактивная документация — **Scalar** на [http://localhost:8080/docs](http://localhost:8080/docs); исходная OpenAPI-спека — `/openapi.yaml`. UI подтягивает Scalar с CDN, а спецификация и HTML отдаются самим сервером.
 
+Сервер для кнопки «Try it» по умолчанию берётся из origin запроса, поэтому на Render `https://<service>.onrender.com/docs` ходит в свой же API. Если документация и API живут на разных origin, задайте `PUBLIC_API_URL` для Scalar и добавьте origin в `CORS_ORIGINS`.
+
 | Метод | Путь | Доступ |
 | --- | --- | --- |
 | `POST` | `/api/auth/register` | public |
@@ -154,15 +156,22 @@ curl -sS 'http://localhost:8080/api/snippets?q=debounce&sort=best&limit=10'
 | Переменная | Default | Назначение |
 | --- | --- | --- |
 | `APP_ENV` | `development` | `production` включает JSON-логи и строгую проверку секретов |
+| `SERVICE_NAME` | `snip-api` | имя сервиса в логах |
 | `HTTP_ADDR` | `:8080` | адрес API |
+| `HTTP_READ_HEADER_TIMEOUT` / `HTTP_READ_TIMEOUT` / `HTTP_WRITE_TIMEOUT` / `HTTP_IDLE_TIMEOUT` | `5s` / `15s` / `30s` / `60s` | таймауты HTTP-сервера |
 | `DATABASE_URL` | local postgres | pgx DSN |
 | `JWT_ACCESS_SECRET` / `JWT_REFRESH_SECRET` | dev defaults | обязательно задать в production |
+| `JWT_ISSUER` | `snip-api` | issuer JWT |
 | `ACCESS_TOKEN_TTL` / `REFRESH_TOKEN_TTL` | `15m` / `168h` | TTL токенов |
 | `BCRYPT_COST` | `12` | стоимость bcrypt |
+| `COOKIE_NAME` / `COOKIE_PATH` | `snip_refresh` / `/api/auth` | имя и path refresh-cookie |
 | `COOKIE_SECURE` | `false` | `true` в production |
+| `COOKIE_SAME_SITE` | `lax` | `lax`, `strict` или `none` |
 | `CORS_ORIGINS` | localhost:5173 | origins для фронтенда |
 | `PUBLIC_BASE_URL` | `http://localhost:5173` | база для share-ссылок |
+| `PUBLIC_API_URL` | — | override сервера для Scalar; пусто = origin запроса |
 | `SHARE_TOKEN_TTL` | `168h` | дефолтный TTL share-ссылки |
+| `SCALAR_CDN_URL` | jsDelivr Scalar | CDN для Scalar UI |
 | `GITHUB_TOKEN` | — | серверный токен для Gist-экспорта |
 
 ## Структура backend
