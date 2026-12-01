@@ -16,10 +16,13 @@ export interface SnippetDraft {
   tags: string[]
 }
 
+const starterCode = `// Write your snippet here
+`
+
 const emptyDraft: SnippetDraft = {
   title: '',
   description: '',
-  code: '',
+  code: starterCode,
   language: 'typescript',
   visibility: 'public',
   tags: [],

@@ -84,3 +84,8 @@ export interface AuthorStats {
   snippets: number
   stars: number
 }
+
+export interface StarResult {
+  starred: boolean
+  stars: number
+}

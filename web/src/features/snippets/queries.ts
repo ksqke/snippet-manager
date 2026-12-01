@@ -6,6 +6,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 
+import { useAuthStore } from '@/features/auth/auth-store'
 import {
   createSnippet,
   deleteSnippet,
@@ -13,13 +14,14 @@ import {
   getRelatedSnippets,
   getSnippetById,
   getSnippetBySlug,
+  getSharedSnippet,
   getTags,
   getViewerStats,
   searchSnippets,
   toggleStar,
   updateSnippet,
 } from '@/services/snippets'
-import type { Snippet, SnippetFilters, SnippetInput } from '@/types'
+import type { Snippet, SnippetFilters, SnippetInput, StarResult } from '@/types'
 
 export const snippetKeys = {
   all: ['snippets'] as const,
@@ -32,33 +34,42 @@ export const snippetKeys = {
   tags: ['tags'] as const,
   viewerStats: ['viewer-stats'] as const,
   authorStats: (username: string) => ['author-stats', username] as const,
+  share: (token: string) => ['share', token] as const,
 }
 
 export function useSnippetsQuery(filters: SnippetFilters) {
+  const authStatus = useAuthStore((state) => state.status)
+  const viewerID = useAuthStore((state) => state.account?.id ?? 'anonymous')
+
   return useInfiniteQuery({
-    queryKey: snippetKeys.list(filters),
+    queryKey: [...snippetKeys.list(filters), viewerID],
     queryFn: ({ pageParam, signal }) =>
       searchSnippets({ ...filters, cursor: pageParam }, signal),
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => lastPage.nextCursor,
     placeholderData: keepPreviousData,
     staleTime: 15_000,
+    enabled: filters.scope === 'all' || authStatus === 'authenticated',
   })
 }
 
 export function useSnippetBySlugQuery(slug: string | undefined) {
+  const authStatus = useAuthStore((state) => state.status)
+
   return useQuery({
     queryKey: snippetKeys.detailBySlug(slug ?? ''),
     queryFn: () => getSnippetBySlug(slug ?? ''),
-    enabled: Boolean(slug),
+    enabled: Boolean(slug) && authStatus !== 'loading',
   })
 }
 
 export function useSnippetByIdQuery(id: string | undefined) {
+  const authStatus = useAuthStore((state) => state.status)
+
   return useQuery({
     queryKey: snippetKeys.detailById(id ?? ''),
     queryFn: () => getSnippetById(id ?? ''),
-    enabled: Boolean(id),
+    enabled: Boolean(id) && authStatus === 'authenticated',
   })
 }
 
@@ -71,10 +82,22 @@ export function useTagsQuery() {
 }
 
 export function useViewerStatsQuery() {
+  const authStatus = useAuthStore((state) => state.status)
+  const viewerID = useAuthStore((state) => state.account?.id ?? 'anonymous')
+
   return useQuery({
-    queryKey: snippetKeys.viewerStats,
+    queryKey: [...snippetKeys.viewerStats, viewerID],
     queryFn: getViewerStats,
-    staleTime: 60_000,
+    enabled: authStatus !== 'loading',
+    staleTime: 30_000,
+  })
+}
+
+export function useSharedSnippetQuery(token: string | undefined) {
+  return useQuery({
+    queryKey: snippetKeys.share(token ?? ''),
+    queryFn: () => getSharedSnippet(token ?? ''),
+    enabled: Boolean(token),
   })
 }
 
@@ -106,6 +129,7 @@ export function useSaveSnippetMutation() {
       queryClient.setQueryData(snippetKeys.detailById(snippet.id), snippet)
       void queryClient.invalidateQueries({ queryKey: snippetKeys.lists() })
       void queryClient.invalidateQueries({ queryKey: snippetKeys.viewerStats })
+      void queryClient.invalidateQueries({ queryKey: snippetKeys.tags })
     },
   })
 }
@@ -120,16 +144,22 @@ export function useDeleteSnippetMutation() {
       queryClient.removeQueries({ queryKey: snippetKeys.detailBySlug(slug) })
       void queryClient.invalidateQueries({ queryKey: snippetKeys.lists() })
       void queryClient.invalidateQueries({ queryKey: snippetKeys.viewerStats })
+      void queryClient.invalidateQueries({ queryKey: snippetKeys.tags })
     },
   })
+}
+
+interface ToggleStarVariables {
+  id: string
+  slug: string
 }
 
 export function useToggleStarMutation() {
   const queryClient = useQueryClient()
 
-  return useMutation({
-    mutationFn: (slug: string) => toggleStar(slug),
-    onMutate: async (slug) => {
+  return useMutation<StarResult, Error, ToggleStarVariables, { previous?: Snippet }>({
+    mutationFn: ({ id }) => toggleStar(id),
+    onMutate: async ({ slug }) => {
       await queryClient.cancelQueries({ queryKey: snippetKeys.detailBySlug(slug) })
       const previous = queryClient.getQueryData<Snippet>(snippetKeys.detailBySlug(slug))
 
@@ -143,18 +173,24 @@ export function useToggleStarMutation() {
 
       return { previous }
     },
-    onError: (_error, slug, context) => {
+    onError: (_error, { slug }, context) => {
       if (context?.previous) {
         queryClient.setQueryData(snippetKeys.detailBySlug(slug), context.previous)
       }
     },
-    onSuccess: (snippet) => {
-      queryClient.setQueryData(snippetKeys.detailBySlug(snippet.slug), snippet)
-      queryClient.setQueryData(snippetKeys.detailById(snippet.id), snippet)
+    onSuccess: (result, { id, slug }) => {
+      queryClient.setQueryData<Snippet>(snippetKeys.detailBySlug(slug), (current) =>
+        current ? { ...current, starredByMe: result.starred, stars: result.stars } : current,
+      )
+      queryClient.setQueryData<Snippet>(snippetKeys.detailById(id), (current) =>
+        current ? { ...current, starredByMe: result.starred, stars: result.stars } : current,
+      )
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: snippetKeys.lists() })
       void queryClient.invalidateQueries({ queryKey: snippetKeys.viewerStats })
+      void queryClient.invalidateQueries({ queryKey: snippetKeys.tags })
+      void queryClient.invalidateQueries({ queryKey: ['share'] })
     },
   })
 }

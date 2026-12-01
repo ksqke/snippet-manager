@@ -8,6 +8,7 @@ import {
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
+import { useUiStore } from '@/app/ui-store'
 import { Avatar } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import {
@@ -21,6 +22,7 @@ import { useToast } from '@/components/ui/toast'
 import { CodePreview } from '@/features/snippets/components/code-preview'
 import { LanguageBadge } from '@/features/snippets/components/language-badge'
 import { TagBadge } from '@/features/snippets/components/tag-badge'
+import { useAuthStore } from '@/features/auth/auth-store'
 import { useToggleStarMutation } from '@/features/snippets/queries'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { formatRelativeTime } from '@/lib/format'
@@ -30,7 +32,18 @@ export function SnippetCard({ snippet }: { snippet: Snippet }) {
   const { toast } = useToast()
   const { copy } = useCopyToClipboard()
   const toggleStar = useToggleStarMutation()
+  const currentUser = useAuthStore((state) => state.user)
+  const openAuth = useUiStore((state) => state.openAuth)
   const href = `/s/${snippet.slug}`
+  const isOwner = currentUser?.id === snippet.author.id
+
+  function handleStar() {
+    if (!currentUser) {
+      openAuth('login')
+      return
+    }
+    toggleStar.mutate({ id: snippet.id, slug: snippet.slug })
+  }
 
   async function copyLink() {
     await copy(`${window.location.origin}${href}`)
@@ -71,12 +84,14 @@ export function SnippetCard({ snippet }: { snippet: Snippet }) {
                     Open snippet
                   </Link>
                 </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                  <Link to={`/snippets/${snippet.id}/edit`}>
-                    <Pencil className="h-3.5 w-3.5" />
-                    Edit snippet
-                  </Link>
-                </DropdownMenuItem>
+                {isOwner ? (
+                  <DropdownMenuItem asChild>
+                    <Link to={`/snippets/${snippet.id}/edit`}>
+                      <Pencil className="h-3.5 w-3.5" />
+                      Edit snippet
+                    </Link>
+                  </DropdownMenuItem>
+                ) : null}
                 <DropdownMenuItem onSelect={() => void copyLink()}>
                   <Link2 className="h-3.5 w-3.5" />
                   Copy link
@@ -84,7 +99,7 @@ export function SnippetCard({ snippet }: { snippet: Snippet }) {
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                   disabled={toggleStar.isPending}
-                  onSelect={() => toggleStar.mutate(snippet.slug)}
+                  onSelect={handleStar}
                 >
                   {snippet.starredByMe ? (
                     <StarOff className="h-3.5 w-3.5" />

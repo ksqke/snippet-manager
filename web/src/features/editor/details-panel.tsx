@@ -57,7 +57,8 @@ export function DetailsPanel({
 }: DetailsPanelProps) {
   const { toast } = useToast()
   const { copy } = useCopyToClipboard()
-  const shareUrl = savedSnippet
+  const isPrivate = draft.visibility === 'private'
+  const shareUrl = savedSnippet && !isPrivate
     ? `${window.location.origin}/s/${savedSnippet.slug}`
     : ''
   const statusLabel = dirty
@@ -69,8 +70,10 @@ export function DetailsPanel({
   async function copyShareLink() {
     if (!shareUrl) {
       toast({
-        title: 'Save the snippet first',
-        description: 'A share link is created once the snippet has a slug.',
+        title: isPrivate ? 'Use Share to create a token link' : 'Save the snippet first',
+        description: isPrivate
+          ? 'Private snippets are shared through a time-limited /share/:token link.'
+          : 'A share link is created once the snippet has a slug.',
       })
       return
     }
@@ -165,7 +168,7 @@ export function DetailsPanel({
               id="share-link"
               value={shareUrl}
               readOnly
-              placeholder="Save to create a link"
+              placeholder={isPrivate ? 'Use Share to create a link' : 'Save to create a link'}
               className="h-[38px] flex-1 text-[11.5px] text-ink-muted"
               onFocus={(event) => event.currentTarget.select()}
             />

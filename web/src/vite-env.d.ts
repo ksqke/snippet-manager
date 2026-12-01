@@ -5,3 +5,12 @@ interface Window {
     getWorker: (moduleId: string, label: string) => Worker
   }
 }
+
+interface ImportMetaEnv {
+  readonly VITE_API_URL?: string
+  readonly VITE_API_PROXY_TARGET?: string
+}
+
+interface ImportMeta {
+  readonly env: ImportMetaEnv
+}

@@ -1,9 +1,9 @@
-import { Menu, Plus } from 'lucide-react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Menu } from 'lucide-react'
+import { useSearchParams } from 'react-router-dom'
 
 import { Brand } from '@/components/brand/brand'
+import { NewSnippetButton } from '@/components/auth/new-snippet-button'
 import { UserMenu } from '@/components/layout/user-menu'
-import { Button } from '@/components/ui/button'
 
 const scopeTitles: Record<string, string> = {
   all: 'Discover',
@@ -44,12 +44,7 @@ export function DiscoverTopbar({ onOpenMenu }: { onOpenMenu: () => void }) {
         </div>
 
         <div className="flex shrink-0 items-center gap-3">
-          <Button asChild variant="primary" className="h-9 px-3.5">
-            <Link to="/new">
-              <Plus className="h-3.5 w-3.5" strokeWidth={2} />
-              New snippet
-            </Link>
-          </Button>
+          <NewSnippetButton className="h-9 px-3.5" />
           <UserMenu />
         </div>
       </div>

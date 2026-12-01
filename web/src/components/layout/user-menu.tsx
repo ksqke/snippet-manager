@@ -1,7 +1,9 @@
-import { LogOut, Star, UserRound } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { LogIn, LogOut, Star, UserRound } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
 
+import { useUiStore } from '@/app/ui-store'
 import { Avatar } from '@/components/ui/avatar'
+import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -10,11 +12,37 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { Skeleton } from '@/components/ui/skeleton'
 import { useToast } from '@/components/ui/toast'
-import { currentUser } from '@/data/mock-data'
+import { useAuthStore } from '@/features/auth/auth-store'
 
 export function UserMenu() {
+  const navigate = useNavigate()
   const { toast } = useToast()
+  const status = useAuthStore((state) => state.status)
+  const account = useAuthStore((state) => state.account)
+  const user = useAuthStore((state) => state.user)
+  const logout = useAuthStore((state) => state.logout)
+  const openAuth = useUiStore((state) => state.openAuth)
+
+  if (status === 'loading') {
+    return <Skeleton className="h-8 w-8 rounded-full" />
+  }
+
+  if (status === 'anonymous' || !user) {
+    return (
+      <Button variant="secondary" size="sm" onClick={() => openAuth('login')}>
+        <LogIn className="h-3.5 w-3.5" />
+        Sign in
+      </Button>
+    )
+  }
+
+  async function handleLogout() {
+    await logout()
+    toast({ title: 'Signed out' })
+    navigate('/')
+  }
 
   return (
     <DropdownMenu>
@@ -24,14 +52,15 @@ export function UserMenu() {
           aria-label="Open account menu"
           className="rounded-full ring-offset-2 transition-shadow hover:ring-2 hover:ring-brand/30 focus-visible:ring-2 focus-visible:ring-brand/40"
         >
-          <Avatar user={currentUser} size="md" />
+          <Avatar user={user} size="md" />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
+      <DropdownMenuContent align="end" className="w-60">
         <DropdownMenuLabel>
-          {currentUser.name}
-          <span className="mt-0.5 block font-normal normal-case tracking-normal text-ink-faint">
-            @{currentUser.username}
+          {user.name}
+          <span className="mt-0.5 block truncate font-normal normal-case tracking-normal text-ink-faint">
+            @{user.username}
+            {account ? ` · ${account.email}` : ''}
           </span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
@@ -48,14 +77,7 @@ export function UserMenu() {
           </Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem
-          onSelect={() =>
-            toast({
-              title: 'Sign out is not wired yet',
-              description: 'Auth lands together with the Go API.',
-            })
-          }
-        >
+        <DropdownMenuItem onSelect={() => void handleLogout()}>
           <LogOut className="h-3.5 w-3.5" />
           Sign out
         </DropdownMenuItem>

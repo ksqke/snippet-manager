@@ -1,13 +1,15 @@
 import { AlertTriangle, SearchX } from 'lucide-react'
 import { useMemo, useRef } from 'react'
 
+import { AuthGate } from '@/components/auth/auth-gate'
 import { Button } from '@/components/ui/button'
+import { SnippetCardSkeleton } from '@/features/snippets/components/snippet-card-skeleton'
+import { useAuthStore } from '@/features/auth/auth-store'
 import { FilterPanel } from '@/features/discover/filter-panel'
 import { ResultsToolbar } from '@/features/discover/results-toolbar'
 import { SearchBar } from '@/features/discover/search-bar'
 import { useDiscoverFilters } from '@/features/discover/use-discover-filters'
 import { SnippetCard } from '@/features/snippets/components/snippet-card'
-import { SnippetCardSkeleton } from '@/features/snippets/components/snippet-card-skeleton'
 import {
   useSnippetsQuery,
   useViewerStatsQuery,
@@ -40,6 +42,7 @@ export function DiscoverPage() {
   const searchInputRef = useRef<HTMLInputElement>(null)
   const debouncedQuery = useDebouncedValue(filters.q, 300)
   const statsQuery = useViewerStatsQuery()
+  const authStatus = useAuthStore((state) => state.status)
 
   const queryFilters = useMemo<SnippetFilters>(
     () => ({
@@ -84,8 +87,57 @@ export function DiscoverPage() {
 
   const subtitle =
     filters.scope === 'all' && statsQuery.data
-      ? `${statsQuery.data.publicSnippets} public snippets across ${statsQuery.data.languages} languages.`
+      ? `${statsQuery.data.publicSnippets} public ${
+          statsQuery.data.publicSnippets === 1 ? 'snippet' : 'snippets'
+        } across ${statsQuery.data.languages} ${
+          statsQuery.data.languages === 1 ? 'language' : 'languages'
+        }.`
       : copy.subtitle
+
+  if (filters.scope !== 'all' && authStatus === 'anonymous') {
+    return (
+      <div className="pt-[22px]">
+        <header>
+          <h1 className="text-[26px] font-semibold leading-[1.3] tracking-[-0.01em] text-ink">
+            {copy.title}
+          </h1>
+          <p className="mt-1 text-[13px] leading-[1.4] text-ink-subtle">{subtitle}</p>
+        </header>
+        <div className="mt-6">
+          <AuthGate
+            title={
+              filters.scope === 'mine'
+                ? 'Sign in to see your snippets'
+                : 'Sign in to see your starred snippets'
+            }
+            description={
+              filters.scope === 'mine'
+                ? 'Your private and public snippets live in your account.'
+                : 'Stars are tied to your account, so sign in to see them here.'
+            }
+          />
+        </div>
+      </div>
+    )
+  }
+
+  if (filters.scope !== 'all' && authStatus === 'loading') {
+    return (
+      <div className="pt-[22px]">
+        <header>
+          <h1 className="text-[26px] font-semibold leading-[1.3] tracking-[-0.01em] text-ink">
+            {copy.title}
+          </h1>
+          <p className="mt-1 text-[13px] leading-[1.4] text-ink-subtle">{subtitle}</p>
+        </header>
+        <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+          {Array.from({ length: 6 }).map((_, index) => (
+            <SnippetCardSkeleton key={index} />
+          ))}
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="pt-[22px]">

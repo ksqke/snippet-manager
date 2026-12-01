@@ -1,10 +1,10 @@
-import { Plus, Search } from 'lucide-react'
+import { Search } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 
 import { Brand } from '@/components/brand/brand'
+import { NewSnippetButton } from '@/components/auth/new-snippet-button'
 import { UserMenu } from '@/components/layout/user-menu'
-import { Button } from '@/components/ui/button'
 
 export function PublicTopbar() {
   const navigate = useNavigate()
@@ -50,12 +50,7 @@ export function PublicTopbar() {
         </form>
 
         <div className="ml-auto flex shrink-0 items-center gap-3 md:ml-0">
-          <Button asChild variant="primary" size="sm">
-            <Link to="/new">
-              <Plus className="h-3.5 w-3.5" />
-              New snippet
-            </Link>
-          </Button>
+          <NewSnippetButton size="sm" />
           <UserMenu />
         </div>
       </div>

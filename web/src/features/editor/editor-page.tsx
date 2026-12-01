@@ -1,7 +1,8 @@
 import { AlertTriangle } from 'lucide-react'
 import { useCallback, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 
+import { AuthRequiredPage } from '@/components/auth/auth-required-page'
 import { PageLoading } from '@/components/layout/page-loading'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
@@ -15,17 +16,21 @@ import {
 } from '@/features/editor/editor-chrome'
 import { EditorTopbar } from '@/features/editor/editor-topbar'
 import { useSnippetDraft } from '@/features/editor/use-snippet-draft'
+import { useAuthStore } from '@/features/auth/auth-store'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { useDocumentTitle } from '@/hooks/use-document-title'
 import { useHotkey } from '@/hooks/use-hotkey'
-import { snippetFilename } from '@/lib/format'
+import { createShareLink } from '@/services/snippets'
+import { formatDate, snippetFilename } from '@/lib/format'
 import { getLanguageMeta } from '@/lib/languages'
 
 export default function EditorPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
+  const location = useLocation()
   const { toast } = useToast()
   const { copy } = useCopyToClipboard()
+  const authStatus = useAuthStore((state) => state.status)
   const [cursor, setCursor] = useState({ line: 1, column: 1 })
   const [confirmOpen, setConfirmOpen] = useState(false)
 
@@ -91,8 +96,13 @@ export default function EditorPage() {
   const handleShare = useCallback(async () => {
     try {
       const saved = savedSnippet && !dirty ? savedSnippet : await persist()
-      await copy(`${window.location.origin}/s/${saved.slug}`)
-      toast({ title: 'Share link copied', variant: 'success' })
+      const link = await createShareLink(saved.id)
+      await copy(link.url)
+      toast({
+        title: 'Share link copied',
+        description: `Expires ${formatDate(link.expiresAt)}.`,
+        variant: 'success',
+      })
     } catch (error) {
       toast({
         title: 'Could not create a share link',
@@ -127,6 +137,20 @@ export default function EditorPage() {
     },
     !isSaving,
   )
+
+  if (authStatus === 'loading') {
+    return <PageLoading label="Checking session…" />
+  }
+
+  if (authStatus === 'anonymous') {
+    return (
+      <AuthRequiredPage
+        title="Sign in to edit snippets"
+        description="The editor is available after sign-in. Public snippets can still be opened read-only."
+        redirect={`${location.pathname}${location.search}`}
+      />
+    )
+  }
 
   if (id && snippetQuery.isLoading) {
     return <PageLoading label="Loading snippet…" />

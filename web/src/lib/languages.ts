@@ -92,3 +92,21 @@ export function languageFilterOptions(): Array<
 > {
   return [{ key: 'all', label: 'All' }, ...LANGUAGE_KEYS.map((key) => ({ key, label: LANGUAGES[key].label }))]
 }
+
+export function normalizeLanguage(value: string): LanguageKey {
+  const normalized = value.trim().toLowerCase()
+  const aliases: Record<string, LanguageKey> = {
+    ts: 'typescript',
+    js: 'javascript',
+    py: 'python',
+    golang: 'go',
+    rs: 'rust',
+    bash: 'shell',
+    sh: 'shell',
+    yml: 'json',
+  }
+  if (LANGUAGE_KEYS.includes(normalized as LanguageKey)) {
+    return normalized as LanguageKey
+  }
+  return aliases[normalized] ?? 'json'
+}

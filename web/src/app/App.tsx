@@ -13,12 +13,15 @@ import { AppShell } from '@/components/layout/app-shell'
 import { PageLoading } from '@/components/layout/page-loading'
 import { ToastProvider } from '@/components/ui/toast'
 import { DiscoverPage } from '@/features/discover/discover-page'
+import { AuthBootstrap } from '@/features/auth/auth-bootstrap'
+import { AuthDialog } from '@/features/auth/auth-dialog'
 import { NotFoundPage } from '@/pages/not-found-page'
 
 const EditorPage = lazy(() => import('@/features/editor/editor-page'))
 const PublicSnippetPage = lazy(
   () => import('@/features/public-snippet/public-snippet-page'),
 )
+const SharePage = lazy(() => import('@/features/public-snippet/share-page'))
 
 function ScrollToTop() {
   const { pathname } = useLocation()
@@ -35,6 +38,7 @@ export function App() {
     <QueryClientProvider client={queryClient}>
       <ToastProvider>
         <BrowserRouter>
+          <AuthBootstrap />
           <ScrollToTop />
           <Suspense fallback={<PageLoading />}>
             <Routes>
@@ -45,6 +49,7 @@ export function App() {
               <Route path="/new" element={<EditorPage />} />
               <Route path="/snippets/:id/edit" element={<EditorPage />} />
               <Route path="/s/:slug" element={<PublicSnippetPage />} />
+              <Route path="/share/:token" element={<SharePage />} />
 
               <Route path="/me" element={<Navigate to="/?scope=mine" replace />} />
               <Route path="/starred" element={<Navigate to="/?scope=starred" replace />} />
@@ -52,6 +57,7 @@ export function App() {
               <Route path="*" element={<NotFoundPage />} />
             </Routes>
           </Suspense>
+          <AuthDialog />
         </BrowserRouter>
       </ToastProvider>
     </QueryClientProvider>
