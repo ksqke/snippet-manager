@@ -45,7 +45,19 @@ pnpm dev
 
 Приложение: http://localhost:5173
 
-### 3. Проверки
+### 3. Демо-данные
+
+После миграций:
+
+```bash
+make seed
+# или
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/seed.sql
+```
+
+Скрипт идемпотентный: создаёт демо-пользователей, 7 публичных и 1 приватный сниппет, теги, звёзды и share-ссылку. Для входа: `alex@example.com` / `correct-horse-battery`.
+
+### 4. Проверки
 
 ```bash
 make test          # go test ./...
@@ -209,7 +221,7 @@ API должен быть запущен на `:8080` (или измените `
 
 - Пароль на share-ссылку: поле `password_hash` есть в БД, API/UI ещё нет.
 - Per-user GitHub OAuth для Gist: сейчас используется серверный `GITHUB_TOKEN`.
-- Публичная страница профиля `/u/:username`, rate limiting, seed-скрипт.
+- Публичная страница профиля `/u/:username`, rate limiting.
 - Meilisearch-режим (`SEARCH_ENGINE`), описанный в `docs/BENCHMARK.md`.
 
 ## Docs

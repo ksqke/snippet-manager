@@ -10,6 +10,7 @@ help:
 	@echo ""
 	@echo "  make db-up         start PostgreSQL 16 (docker compose)"
 	@echo "  make migrate-up    apply migrations (requires golang-migrate)"
+	@echo "  make seed          load demo users/snippets/tags"
 	@echo "  make run           run the API on :8080"
 	@echo "  make test          run Go tests"
 	@echo "  make build         build ./bin/api"
@@ -43,6 +44,9 @@ db-down:
 
 migrate-up:
 	$(MIGRATE) -path migrations -database "$(DATABASE_URL)" up
+
+seed:
+	psql "$(DATABASE_URL)" -v ON_ERROR_STOP=1 -f scripts/seed.sql
 
 migrate-down:
 	$(MIGRATE) -path migrations -database "$(DATABASE_URL)" down 1
