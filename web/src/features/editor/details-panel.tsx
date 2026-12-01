@@ -78,7 +78,7 @@ export function DetailsPanel({
   }
 
   return (
-    <aside className="flex w-full shrink-0 flex-col border-t border-line bg-white lg:h-[calc(100vh-56px)] lg:w-[360px] lg:border-l lg:border-t-0">
+    <aside className="flex w-full shrink-0 flex-col border-t border-line bg-white lg:h-[calc(100vh-64px)] lg:w-[360px] lg:border-l lg:border-t-0">
       <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6">
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-sm font-semibold text-ink">Snippet details</h2>

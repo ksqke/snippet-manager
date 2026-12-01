@@ -227,7 +227,7 @@ export default function EditorPage() {
 
       <main className="flex min-h-0 flex-1 flex-col lg:flex-row">
         <section className="min-w-0 flex-1 p-4 sm:p-6">
-          <div className="flex h-[60vh] min-h-[420px] flex-col overflow-hidden rounded-xl border border-[#1F1F25] bg-code-bg shadow-editor lg:h-[calc(100vh-104px)]">
+          <div className="flex h-[60vh] min-h-[420px] flex-col overflow-hidden rounded-xl border border-[#1F1F25] bg-code-bg shadow-editor lg:h-[calc(100vh-112px)]">
             <EditorTabBar
               filename={filename}
               language={draft.language}

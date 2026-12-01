@@ -1,12 +1,8 @@
 import { Code2, Compass, Star } from 'lucide-react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 
-import { useUiStore } from '@/app/ui-store'
 import { Brand } from '@/components/brand/brand'
-import { Avatar } from '@/components/ui/avatar'
-import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { UserMenu } from '@/components/layout/user-menu'
 import { useAuthStore } from '@/features/auth/auth-store'
 import { useTagsQuery, useViewerStatsQuery } from '@/features/snippets/queries'
 import { cn } from '@/lib/utils'
@@ -26,9 +22,7 @@ export function Sidebar({ onNavigate }: SidebarProps) {
   const [searchParams] = useSearchParams()
   const tagsQuery = useTagsQuery()
   const statsQuery = useViewerStatsQuery()
-  const authStatus = useAuthStore((state) => state.status)
-  const currentUser = useAuthStore((state) => state.user)
-  const openAuth = useUiStore((state) => state.openAuth)
+  const account = useAuthStore((state) => state.account)
 
   const scope = searchParams.get('scope') ?? 'all'
   const activeTags = (searchParams.get('tags') ?? '')
@@ -36,7 +30,7 @@ export function Sidebar({ onNavigate }: SidebarProps) {
     .map((tag) => tag.trim())
     .filter(Boolean)
 
-  const navCounts: Record<string, number | undefined> = currentUser
+  const navCounts: Record<string, number | undefined> = account
     ? {
         mine: statsQuery.data?.mySnippets,
         starred: statsQuery.data?.starred,
@@ -132,40 +126,6 @@ export function Sidebar({ onNavigate }: SidebarProps) {
         </div>
       </section>
 
-      <div className="mt-auto border-t border-line pt-4">
-        {authStatus === 'loading' ? (
-          <div className="flex items-center gap-3 px-2">
-            <Skeleton className="h-7 w-7 rounded-full" />
-            <div className="flex-1 space-y-1.5">
-              <Skeleton className="h-3 w-24" />
-              <Skeleton className="h-2.5 w-16" />
-            </div>
-          </div>
-        ) : currentUser ? (
-          <div className="flex items-center gap-3 px-2">
-            <Avatar user={currentUser} size="sm" />
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-[12.5px] font-semibold text-ink">{currentUser.name}</p>
-              <p className="truncate text-[11px] text-ink-faint">@{currentUser.username}</p>
-            </div>
-            <UserMenu />
-          </div>
-        ) : (
-          <div className="px-2">
-            <p className="text-[11.5px] leading-relaxed text-ink-subtle">
-              Sign in to save snippets, star your favourites and manage share links.
-            </p>
-            <Button
-              variant="outline"
-              size="sm"
-              className="mt-3 w-full"
-              onClick={() => openAuth('login')}
-            >
-              Sign in
-            </Button>
-          </div>
-        )}
-      </div>
     </div>
   )
 }

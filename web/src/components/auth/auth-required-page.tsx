@@ -1,5 +1,5 @@
 import { AuthGate } from '@/components/auth/auth-gate'
-import { PublicTopbar } from '@/features/public-snippet/public-topbar'
+import { AppTopbar } from '@/components/layout/app-topbar'
 
 export function AuthRequiredPage({
   title,
@@ -12,7 +12,7 @@ export function AuthRequiredPage({
 }) {
   return (
     <div className="min-h-screen bg-canvas">
-      <PublicTopbar />
+      <AppTopbar variant="focus" title="Editor" backTo="/" />
       <main className="mx-auto w-full max-w-[1168px] px-6 py-16">
         <AuthGate title={title} description={description} redirect={redirect} />
       </main>
