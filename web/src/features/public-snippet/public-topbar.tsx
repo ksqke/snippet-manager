@@ -36,7 +36,7 @@ export function PublicTopbar() {
     <AppTopbar
       variant="public"
       search={search}
-      actions={<NewSnippetButton size="sm" />}
+      actions={<NewSnippetButton />}
     />
   )
 }

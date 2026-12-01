@@ -32,7 +32,7 @@ export function AppTopbar({
 
   return (
     <header className="h-16 shrink-0 border-b border-line bg-white">
-      <div className="mx-auto flex h-full w-full max-w-[1440px] items-center gap-3 px-4 sm:px-6 lg:px-10">
+      <div className="flex h-full w-full items-center gap-3 px-4 sm:px-6 lg:px-10">
         {variant === 'workspace' ? (
           <>
             <button

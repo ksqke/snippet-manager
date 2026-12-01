@@ -19,7 +19,7 @@ export function DiscoverTopbar({ onOpenMenu }: { onOpenMenu: () => void }) {
       variant="workspace"
       title={title}
       onOpenMenu={onOpenMenu}
-      actions={<NewSnippetButton className="h-9 px-3.5" />}
+      actions={<NewSnippetButton />}
     />
   )
 }
