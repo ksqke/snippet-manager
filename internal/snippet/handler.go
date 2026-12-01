@@ -176,7 +176,7 @@ func (h *Handler) Tags(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	tags, err := h.service.Tags(r.Context(), r.URL.Query().Get("q"), limit)
+	tags, err := h.service.Tags(r.Context(), r.URL.Query().Get("q"), limit, viewerID(r))
 	if err != nil {
 		httpx.WriteProblem(w, r, err)
 		return

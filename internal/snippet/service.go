@@ -243,14 +243,14 @@ func (s *Service) AuthorStats(ctx context.Context, username string) (AuthorStats
 	return s.repo.AuthorStats(ctx, username)
 }
 
-func (s *Service) Tags(ctx context.Context, query string, limit int) ([]Tag, error) {
+func (s *Service) Tags(ctx context.Context, query string, limit int, viewerID *uuid.UUID) ([]Tag, error) {
 	if limit <= 0 {
 		limit = 20
 	}
 	if limit > 50 {
 		limit = 50
 	}
-	return s.repo.ListTags(ctx, strings.ToLower(strings.TrimSpace(query)), limit)
+	return s.repo.ListTags(ctx, strings.ToLower(strings.TrimSpace(query)), limit, viewerID)
 }
 
 func normalizeCreate(input CreateInput) (CreateInput, error) {

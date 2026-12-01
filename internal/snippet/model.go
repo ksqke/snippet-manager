@@ -98,7 +98,7 @@ type Repository interface {
 	Delete(ctx context.Context, id uuid.UUID, userID uuid.UUID) error
 	ToggleStar(ctx context.Context, snippetID uuid.UUID, userID uuid.UUID) (bool, int, error)
 	SlugExists(ctx context.Context, slug string) (bool, error)
-	ListTags(ctx context.Context, query string, limit int) ([]Tag, error)
+	ListTags(ctx context.Context, query string, limit int, viewerID *uuid.UUID) ([]Tag, error)
 	Stats(ctx context.Context, viewerID *uuid.UUID) (Stats, error)
 	AuthorStats(ctx context.Context, username string) (AuthorStats, error)
 }

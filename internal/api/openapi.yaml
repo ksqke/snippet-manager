@@ -404,6 +404,12 @@ paths:
     get:
       tags: [Tags]
       summary: Autocomplete tags
+      description: |
+        Anonymous requests see public tags. Authenticated requests also see
+        tags used by the viewer's own private snippets.
+      security:
+        - {}
+        - bearerAuth: []
       parameters:
         - name: q
           in: query

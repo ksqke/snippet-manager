@@ -336,19 +336,37 @@ func (r *PostgresRepository) SlugExists(ctx context.Context, slug string) (bool,
 	return exists, nil
 }
 
-func (r *PostgresRepository) ListTags(ctx context.Context, query string, limit int) ([]Tag, error) {
+func (r *PostgresRepository) ListTags(ctx context.Context, query string, limit int, viewerID *uuid.UUID) ([]Tag, error) {
+	var viewer any
+	if viewerID != nil {
+		viewer = *viewerID
+	}
+
 	rows, err := r.pool.Query(
 		ctx,
-		`SELECT t.name, count(stg.snippet_id)::int AS usage_count
+		`SELECT t.name,
+		        count(s.id) FILTER (
+		          WHERE s.visibility = 'public'
+		             OR ($3::uuid IS NOT NULL AND s.user_id = $3)
+		        )::int AS usage_count
 		 FROM tags t
-		 JOIN snippet_tags stg ON stg.tag_id = t.id
-		 JOIN snippets s ON s.id = stg.snippet_id AND s.visibility = 'public'
+		 LEFT JOIN snippet_tags stg ON stg.tag_id = t.id
+		 LEFT JOIN snippets s ON s.id = stg.snippet_id
 		 WHERE ($1 = '' OR lower(t.name) LIKE $1 || '%')
+		   AND EXISTS (
+		     SELECT 1
+		     FROM snippet_tags visible_tags
+		     JOIN snippets visible_snippets ON visible_snippets.id = visible_tags.snippet_id
+		     WHERE visible_tags.tag_id = t.id
+		       AND (visible_snippets.visibility = 'public'
+		            OR ($3::uuid IS NOT NULL AND visible_snippets.user_id = $3))
+		   )
 		 GROUP BY t.name
 		 ORDER BY usage_count DESC, t.name ASC
 		 LIMIT $2`,
 		query,
 		limit,
+		viewer,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("list tags: %w", err)

@@ -103,7 +103,7 @@ func (r *fakeRepository) SlugExists(_ context.Context, slug string) (bool, error
 	return r.slugs[slug], nil
 }
 
-func (r *fakeRepository) ListTags(_ context.Context, _ string, _ int) ([]Tag, error) {
+func (r *fakeRepository) ListTags(_ context.Context, _ string, _ int, _ *uuid.UUID) ([]Tag, error) {
 	return []Tag{}, nil
 }
 

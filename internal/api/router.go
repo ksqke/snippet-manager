@@ -75,7 +75,6 @@ func NewRouter(deps Dependencies) http.Handler {
 		api.Post("/auth/logout", deps.Auth.Logout)
 
 		api.Get("/share/{token}", deps.Share.Get)
-		api.Get("/tags", deps.Snippet.Tags)
 		api.Get("/users/{username}/stats", deps.Snippet.AuthorStats)
 
 		api.Group(func(public chi.Router) {
@@ -84,6 +83,7 @@ func NewRouter(deps Dependencies) http.Handler {
 			public.Get("/snippets/{id}", deps.Snippet.Get)
 			public.Get("/snippets/{id}/export", deps.Export.Export)
 			public.Get("/stats", deps.Snippet.Stats)
+			public.Get("/tags", deps.Snippet.Tags)
 		})
 
 		api.Group(func(protected chi.Router) {
