@@ -6,6 +6,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 
+import { useToast } from '@/components/ui/toast'
 import { useAuthStore } from '@/features/auth/auth-store'
 import {
   createSnippet,
@@ -156,6 +157,7 @@ interface ToggleStarVariables {
 
 export function useToggleStarMutation() {
   const queryClient = useQueryClient()
+  const { toast } = useToast()
 
   return useMutation<StarResult, Error, ToggleStarVariables, { previous?: Snippet }>({
     mutationFn: ({ id }) => toggleStar(id),
@@ -173,10 +175,15 @@ export function useToggleStarMutation() {
 
       return { previous }
     },
-    onError: (_error, { slug }, context) => {
+    onError: (error, { slug }, context) => {
       if (context?.previous) {
         queryClient.setQueryData(snippetKeys.detailBySlug(slug), context.previous)
       }
+      toast({
+        title: 'Could not update the star',
+        description: error.message || 'Try again in a moment.',
+        variant: 'error',
+      })
     },
     onSuccess: (result, { id, slug }) => {
       queryClient.setQueryData<Snippet>(snippetKeys.detailBySlug(slug), (current) =>

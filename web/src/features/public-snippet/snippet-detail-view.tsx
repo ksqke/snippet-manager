@@ -62,6 +62,7 @@ export function SnippetDetailView({
   const related = relatedQuery.data ?? []
   const primaryTag = snippet.tags[0]
   const authorStats = authorStatsQuery.data ?? { snippets: 0, stars: 0 }
+  const showShareCard = !expiresAt && snippet.visibility === 'public'
 
   async function handleCopyCode() {
     await copy(snippet.code)
@@ -240,36 +241,37 @@ export function SnippetDetailView({
                   label="Size"
                   value={`${formatBytes(codeSize(snippet.code))} · ${countLines(snippet.code)} lines`}
                 />
+                {expiresAt ? (
+                  <AboutRow label="Shared link" value={`expires ${formatDate(expiresAt)}`} />
+                ) : null}
               </div>
             </section>
 
-            <section className="rounded-xl border border-line bg-white p-4 shadow-card">
-              <h2 className="text-[12px] font-semibold text-ink">Share this snippet</h2>
-              <div className="mt-3 flex gap-2">
-                <input
-                  readOnly
-                  value={shareUrl}
-                  aria-label="Share link"
-                  onFocus={(event) => event.currentTarget.select()}
-                  className="h-8 min-w-0 flex-1 rounded-lg border-[1.5px] border-line-input bg-white px-2.5 text-[11px] text-ink-muted outline-none focus:border-brand"
-                />
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => void handleCopyLink()}
-                  className="h-8 shrink-0 px-2.5"
-                >
-                  Copy
-                </Button>
-              </div>
-              <p className="mt-2.5 text-[10.5px] text-ink-faint">
-                {expiresAt
-                  ? `Share link expires ${formatDate(expiresAt)}.`
-                  : snippet.visibility === 'public'
-                    ? 'Anyone with the link can view this snippet.'
-                    : 'Only you can view this private snippet.'}
-              </p>
-            </section>
+            {showShareCard ? (
+              <section className="rounded-xl border border-line bg-white p-4 shadow-card">
+                <h2 className="text-[12px] font-semibold text-ink">Share this snippet</h2>
+                <div className="mt-3 flex gap-2">
+                  <input
+                    readOnly
+                    value={shareUrl}
+                    aria-label="Share link"
+                    onFocus={(event) => event.currentTarget.select()}
+                    className="h-8 min-w-0 flex-1 rounded-lg border-[1.5px] border-line-input bg-white px-2.5 text-[11px] text-ink-muted outline-none focus:border-brand"
+                  />
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => void handleCopyLink()}
+                    className="h-8 shrink-0 px-2.5"
+                  >
+                    Copy
+                  </Button>
+                </div>
+                <p className="mt-2.5 text-[10.5px] text-ink-faint">
+                  Anyone with the link can view this snippet.
+                </p>
+              </section>
+            ) : null}
           </div>
         </div>
 

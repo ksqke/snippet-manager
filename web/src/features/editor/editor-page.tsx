@@ -33,13 +33,14 @@ export default function EditorPage() {
   const authStatus = useAuthStore((state) => state.status)
   const [cursor, setCursor] = useState({ line: 1, column: 1 })
   const [confirmOpen, setConfirmOpen] = useState(false)
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
 
   const {
     snippetQuery,
     draft,
     savedSnippet,
     dirty,
-    updateDraft,
+    updateDraft: updateDraftState,
     addTag,
     removeTag,
     save,
@@ -59,17 +60,50 @@ export default function EditorPage() {
         ? 'All changes saved'
         : 'New draft'
 
+  const validateDraft = useCallback(() => {
+    const errors: Record<string, string> = {}
+    if (!draft.title.trim()) {
+      errors.title = 'Title is required.'
+    } else if (draft.title.trim().length > 160) {
+      errors.title = 'Title must be at most 160 characters.'
+    }
+    if (!draft.code.trim()) {
+      errors.code = 'Code is required.'
+    }
+    setFieldErrors(errors)
+    return errors
+  }, [draft.code, draft.title])
+
+  const updateDraft = useCallback(
+    (patch: Parameters<typeof updateDraftState>[0]) => {
+      setFieldErrors({})
+      updateDraftState(patch)
+    },
+    [updateDraftState],
+  )
+
   const persist = useCallback(async () => {
+    const validation = validateDraft()
+    if (Object.keys(validation).length > 0) {
+      toast({
+        title: 'Please check the snippet',
+        description: Object.values(validation)[0],
+        variant: 'error',
+      })
+      return null
+    }
+
     const saved = await save()
     if (!id) {
       navigate(`/snippets/${saved.id}/edit`, { replace: true })
     }
     return saved
-  }, [id, navigate, save])
+  }, [id, navigate, save, toast, validateDraft])
 
   const handleSave = useCallback(async () => {
     try {
-      await persist()
+      const saved = await persist()
+      if (!saved) return
       toast({ title: 'Snippet saved', variant: 'success' })
     } catch (error) {
       toast({
@@ -83,6 +117,7 @@ export default function EditorPage() {
   const handlePreview = useCallback(async () => {
     try {
       const saved = await persist()
+      if (!saved) return
       navigate(`/s/${saved.slug}`)
     } catch (error) {
       toast({
@@ -96,6 +131,7 @@ export default function EditorPage() {
   const handleShare = useCallback(async () => {
     try {
       const saved = savedSnippet && !dirty ? savedSnippet : await persist()
+      if (!saved) return
       const link = await createShareLink(saved.id)
       await copy(link.url)
       toast({
@@ -198,6 +234,11 @@ export default function EditorPage() {
               onClose={() => navigate('/?scope=mine')}
             />
             <EditorBreadcrumb filename={filename} language={draft.language} />
+            {fieldErrors.code ? (
+              <div className="border-b border-red-900/40 bg-red-950/30 px-4 py-1.5 text-[11px] text-red-300">
+                {fieldErrors.code}
+              </div>
+            ) : null}
             <div className="min-h-0 flex-1">
               <CodeEditor
                 value={draft.code}
@@ -223,6 +264,7 @@ export default function EditorPage() {
           onUpdate={updateDraft}
           onAddTag={addTag}
           onRemoveTag={removeTag}
+          errors={fieldErrors}
           onSave={() => void handleSave()}
           onRequestDelete={() => setConfirmOpen(true)}
         />

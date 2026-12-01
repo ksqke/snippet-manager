@@ -19,6 +19,7 @@ interface DetailsPanelProps {
   dirty: boolean
   isSaving: boolean
   isDeleting: boolean
+  errors?: Record<string, string>
   onUpdate: (patch: Partial<SnippetDraft>) => void
   onAddTag: (tag: string) => void
   onRemoveTag: (tag: string) => void
@@ -49,6 +50,7 @@ export function DetailsPanel({
   dirty,
   isSaving,
   isDeleting,
+  errors,
   onUpdate,
   onAddTag,
   onRemoveTag,
@@ -57,8 +59,10 @@ export function DetailsPanel({
 }: DetailsPanelProps) {
   const { toast } = useToast()
   const { copy } = useCopyToClipboard()
-  const isPrivate = draft.visibility === 'private'
-  const shareUrl = savedSnippet && !isPrivate
+  const showShareLink = Boolean(
+    savedSnippet && savedSnippet.visibility === 'public' && draft.visibility === 'public',
+  )
+  const shareUrl = showShareLink && savedSnippet
     ? `${window.location.origin}/s/${savedSnippet.slug}`
     : ''
   const statusLabel = dirty
@@ -68,16 +72,7 @@ export function DetailsPanel({
       : 'Not saved yet'
 
   async function copyShareLink() {
-    if (!shareUrl) {
-      toast({
-        title: isPrivate ? 'Use Share to create a token link' : 'Save the snippet first',
-        description: isPrivate
-          ? 'Private snippets are shared through a time-limited /share/:token link.'
-          : 'A share link is created once the snippet has a slug.',
-      })
-      return
-    }
-
+    if (!shareUrl) return
     await copy(shareUrl)
     toast({ title: 'Share link copied', variant: 'success' })
   }
@@ -99,7 +94,15 @@ export function DetailsPanel({
               onChange={(event) => onUpdate({ title: event.target.value })}
               placeholder="Untitled snippet"
               maxLength={120}
+              aria-invalid={Boolean(errors?.title)}
+              aria-describedby={errors?.title ? 'snippet-title-error' : undefined}
+              className={errors?.title ? 'border-red-400 focus:border-red-500' : undefined}
             />
+            {errors?.title ? (
+              <p id="snippet-title-error" className="text-[11px] text-red-600">
+                {errors.title}
+              </p>
+            ) : null}
           </div>
 
           <div className="space-y-2">
@@ -159,32 +162,35 @@ export function DetailsPanel({
           </p>
         </div>
 
-        <div className="my-5 h-px bg-line" />
+        {showShareLink ? (
+          <>
+            <div className="my-5 h-px bg-line" />
 
-        <div className="space-y-2">
-          <FieldLabel htmlFor="share-link">Share link</FieldLabel>
-          <div className="flex gap-2">
-            <Input
-              id="share-link"
-              value={shareUrl}
-              readOnly
-              placeholder={isPrivate ? 'Use Share to create a link' : 'Save to create a link'}
-              className="h-[38px] flex-1 text-[11.5px] text-ink-muted"
-              onFocus={(event) => event.currentTarget.select()}
-            />
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => void copyShareLink()}
-              aria-label="Copy share link"
-              className="h-[38px] shrink-0"
-            >
-              <Copy className="h-3.5 w-3.5" />
-              Copy
-            </Button>
-          </div>
-        </div>
+            <div className="space-y-2">
+              <FieldLabel htmlFor="share-link">Share link</FieldLabel>
+              <div className="flex gap-2">
+                <Input
+                  id="share-link"
+                  value={shareUrl}
+                  readOnly
+                  className="h-[38px] flex-1 text-[11.5px] text-ink-muted"
+                  onFocus={(event) => event.currentTarget.select()}
+                />
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => void copyShareLink()}
+                  aria-label="Copy share link"
+                  className="h-[38px] shrink-0"
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                  Copy
+                </Button>
+              </div>
+            </div>
+          </>
+        ) : null}
 
         <div className="my-5 h-px bg-line" />
 
