@@ -11,6 +11,7 @@
 - **PostgreSQL 16**: миграции для users, snippets, tags, snippet_tags, share_links, stars, refresh_tokens; FTS и trigram-индексы.
 - **Frontend** на React 18 + TypeScript + Vite + Tailwind: три ключевых экрана из `docs/design/`, подключённые к API.
 - **Auth UI**: вход/регистрация, refresh-сессия, выход; защищённые сценарии (редактор, звёзды, личные списки).
+- **All-in-one Docker**: Go раздаёт собранный React, API и Scalar на одном origin.
 
 ## Quickstart
 
@@ -25,17 +26,23 @@ make run
 
 API: http://localhost:8080 · healthcheck: http://localhost:8080/healthz · API Reference: http://localhost:8080/docs
 
-Если порты заняты: `POSTGRES_PORT=55432 API_PORT=8082 docker compose up --build -d`.
-
-Либо всё сразу в Docker:
+Если хочешь всё, включая фронтенд, в одном контейнере:
 
 ```bash
 docker compose up --build -d
 ```
 
+Приложение: http://localhost:8080 · API Reference: http://localhost:8080/docs
+
+В этом режиме Go раздаёт `web/dist`, поэтому React, API и Scalar находятся на одном origin. Это же основной вариант для Render.
+
+Если порты заняты: `POSTGRES_PORT=55432 API_PORT=8082 docker compose up --build -d`.
+
 Остановить: `docker compose down`.
 
-### 2. Frontend
+### 2. Frontend для разработки
+
+Docker-образ собирает фронтенд сам. Для HMR запускай Vite отдельно:
 
 ```bash
 cd web
@@ -43,7 +50,7 @@ pnpm install
 pnpm dev
 ```
 
-Приложение: http://localhost:5173
+Приложение: http://localhost:5173 · API проксируется на `http://127.0.0.1:8080/api`.
 
 ### 3. Демо-данные
 
@@ -149,6 +156,26 @@ curl -sS -H "Authorization: Bearer $TOKEN" \
 curl -sS 'http://localhost:8080/api/snippets?q=debounce&sort=best&limit=10'
 ```
 
+## Deploy на Render
+
+Сервис создаётся как **Web Service → Docker**; Dockerfile собирает Go, React и раздаёт всё через один порт `8080`.
+
+Минимальные env:
+
+```dotenv
+APP_ENV=production
+DATABASE_URL=postgresql://...neon...?sslmode=require
+JWT_ACCESS_SECRET=<openssl rand -hex 32>
+JWT_REFRESH_SECRET=<openssl rand -hex 32>
+COOKIE_SECURE=true
+PUBLIC_BASE_URL=https://<service>.onrender.com
+CORS_ORIGINS=https://<service>.onrender.com
+BCRYPT_COST=10
+DB_MAX_CONNS=3
+```
+
+`PUBLIC_API_URL` оставь пустым: Scalar возьмёт origin страницы `/docs`. Миграции прогони до первого запуска. Healthcheck — `/healthz`.
+
 ## Конфигурация
 
 Все переменные читаются из окружения; локально подхватывается `.env` (см. `.env.example`).
@@ -158,6 +185,7 @@ curl -sS 'http://localhost:8080/api/snippets?q=debounce&sort=best&limit=10'
 | `APP_ENV` | `development` | `production` включает JSON-логи и строгую проверку секретов |
 | `SERVICE_NAME` | `snip-api` | имя сервиса в логах |
 | `HTTP_ADDR` | `:8080` | адрес API |
+| `WEB_DIST_DIR` | `web/dist` | каталог собранного React; в Docker `/app/web` |
 | `HTTP_READ_HEADER_TIMEOUT` / `HTTP_READ_TIMEOUT` / `HTTP_WRITE_TIMEOUT` / `HTTP_IDLE_TIMEOUT` | `5s` / `15s` / `30s` / `60s` | таймауты HTTP-сервера |
 | `DATABASE_URL` | local postgres | pgx DSN |
 | `JWT_ACCESS_SECRET` / `JWT_REFRESH_SECRET` | dev defaults | обязательно задать в production |

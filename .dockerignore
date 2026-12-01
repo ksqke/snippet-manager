@@ -2,10 +2,12 @@
 .gitignore
 .github
 docs
-web
 tmp
 bin
 *.md
 .env
 .env.*
 !.env.example
+web/node_modules
+web/dist
+web/.vite

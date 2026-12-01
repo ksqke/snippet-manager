@@ -79,6 +79,7 @@ func run() error {
 		Snippet: snippetHandler,
 		Share:   shareHandler,
 		Export:  exportHandler,
+		WebDir:  cfg.WebDir,
 	})
 
 	server := &http.Server{

@@ -40,6 +40,7 @@ type Config struct {
 	Env         string
 	ServiceName string
 	HTTPAddr    string
+	WebDir      string
 
 	ReadHeaderTimeout time.Duration
 	ReadTimeout       time.Duration
@@ -85,6 +86,7 @@ func Load() (Config, error) {
 		Env:         env,
 		ServiceName: getString("SERVICE_NAME", defaultServiceName),
 		HTTPAddr:    getString("HTTP_ADDR", defaultHTTPAddr),
+		WebDir:      getString("WEB_DIST_DIR", "web/dist"),
 
 		ReadHeaderTimeout: getDuration("HTTP_READ_HEADER_TIMEOUT", defaultReadHeaderTimeout),
 		ReadTimeout:       getDuration("HTTP_READ_TIMEOUT", defaultReadTimeout),

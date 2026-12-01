@@ -30,6 +30,7 @@ type Dependencies struct {
 	Snippet *snippet.Handler
 	Share   *share.Handler
 	Export  *export.Handler
+	WebDir  string
 }
 
 func NewRouter(deps Dependencies) http.Handler {
@@ -48,16 +49,20 @@ func NewRouter(deps Dependencies) http.Handler {
 		MaxAge:           300,
 	}))
 
-	router.NotFound(func(w http.ResponseWriter, r *http.Request) {
-		httpx.WriteProblem(w, r, apperr.NotFound("Route not found."))
-	})
 	router.MethodNotAllowed(func(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteProblem(w, r, apperr.New(http.StatusMethodNotAllowed, "Method Not Allowed", "This method is not allowed for the route."))
 	})
 
-	router.Get("/", func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, "/docs", http.StatusFound)
-	})
+	if staticHandler, ok := newSPAHandler(deps.WebDir, deps.Logger); ok {
+		router.NotFound(staticHandler.ServeHTTP)
+	} else {
+		router.NotFound(func(w http.ResponseWriter, r *http.Request) {
+			httpx.WriteProblem(w, r, apperr.NotFound("Route not found."))
+		})
+		router.Get("/", func(w http.ResponseWriter, r *http.Request) {
+			http.Redirect(w, r, "/docs", http.StatusFound)
+		})
+	}
 	router.Get("/healthz", healthHandler(deps.DB))
 	router.Get("/readyz", healthHandler(deps.DB))
 

@@ -16,7 +16,7 @@ func TestLoadParsesCookieSameSite(t *testing.T) {
 	if cfg.CookieSameSite != http.SameSiteStrictMode {
 		t.Fatalf("same site = %v, want strict", cfg.CookieSameSite)
 	}
-	if cfg.CookieName == "" || cfg.JWTIssuer == "" || cfg.ServiceName == "" {
+	if cfg.CookieName == "" || cfg.JWTIssuer == "" || cfg.ServiceName == "" || cfg.WebDir == "" {
 		t.Fatal("expected centralized defaults to be populated")
 	}
 }
