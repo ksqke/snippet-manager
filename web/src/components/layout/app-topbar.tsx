@@ -85,18 +85,7 @@ export function AppTopbar({
             </nav>
           </>
         ) : (
-          <>
-            <Brand size="sm" markSize={26} />
-
-            <nav aria-label="Primary navigation" className="hidden items-center gap-1 sm:flex">
-              <Link
-                to="/"
-                className="rounded-md px-2.5 py-1.5 text-[13px] font-medium text-ink-muted transition-colors hover:bg-[#F7F7F8] hover:text-ink"
-              >
-                Explore
-              </Link>
-            </nav>
-          </>
+          <Brand size="sm" markSize={26} />
         )}
 
         {hasSearch ? (

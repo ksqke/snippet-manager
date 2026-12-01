@@ -25,7 +25,7 @@ export function PublicTopbar() {
       <input
         value={query}
         onChange={(event) => setQuery(event.target.value)}
-        placeholder="Search snippets, tags, authors…"
+        placeholder="Search title, description or code…"
         aria-label="Search snippets"
         className="h-9 w-full rounded-lg border-[1.5px] border-line-input bg-white pl-9 pr-3 text-[12.5px] text-ink outline-none transition-colors placeholder:text-[#9AA1AD] focus:border-brand"
       />
