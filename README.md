@@ -9,17 +9,17 @@
 - **Go API** на `net/http` + chi + pgx: auth с JWT/refresh-ротацией, CRUD сниппетов, FTS-поиск, теги, звёздочки, share-ссылки и экспорт.
 - **Scalar API reference** на `/docs` и OpenAPI 3.0-спека на `/openapi.yaml`.
 - **PostgreSQL 16**: миграции для users, snippets, tags, snippet_tags, share_links, stars, refresh_tokens; FTS и trigram-индексы.
-- **Frontend** на React 18 + TypeScript + Vite + Tailwind: три ключевых экрана из `docs/design/`.
-- Mock-слой фронтенда пока не подключён к API — это следующий шаг.
+- **Frontend** на React 18 + TypeScript + Vite + Tailwind: три ключевых экрана из `docs/design/`, подключённые к API.
+- **Auth UI**: вход/регистрация, refresh-сессия, выход; защищённые сценарии (редактор, звёзды, личные списки).
 
 ## Quickstart
 
 ### 1. База и API
 
 ```bash
+cp .env.example .env     # JWT-секреты и порты
 docker compose up -d postgres
 docker compose run --rm migrate
-cp .env.example .env     # при желании задайте свои JWT-секреты
 make run
 ```
 
@@ -65,6 +65,7 @@ cd web && pnpm typecheck && pnpm build
 | `POST` | `/api/auth/register` | public |
 | `POST` | `/api/auth/login` | public |
 | `POST` | `/api/auth/refresh` | refresh-cookie |
+| `POST` | `/api/auth/logout` | refresh-cookie |
 | `GET` | `/api/snippets` | public / optional auth |
 | `POST` | `/api/snippets` | auth |
 | `GET` | `/api/snippets/:idOrSlug` | public / owner |
@@ -75,6 +76,8 @@ cd web && pnpm typecheck && pnpm build
 | `GET` | `/api/share/:token` | public |
 | `GET` | `/api/snippets/:id/export?format=file\|gist` | public file / owner gist |
 | `GET` | `/api/tags` | public |
+| `GET` | `/api/stats` | public / optional auth |
+| `GET` | `/api/users/:username/stats` | public |
 | `GET` | `/docs` | Scalar API reference |
 | `GET` | `/openapi.yaml` | OpenAPI 3.0 spec |
 
@@ -83,6 +86,7 @@ cd web && pnpm typecheck && pnpm build
 - Access-токен: JWT, `Authorization: Bearer …`, TTL 15 минут.
 - Refresh: HttpOnly-cookie, TTL 7 дней, `Path=/api/auth`, `SameSite=Lax`.
 - Refresh-ротация: в БД хранится только SHA-256 хеш текущего refresh-токена; после `/refresh` старый токен становится недействительным. Повторное использование — `401`.
+- `/api/auth/logout` удаляет refresh-сессию и очищает cookie.
 - Пароли — bcrypt (cost настраивается).
 
 ### Search
@@ -175,8 +179,23 @@ internal/api/openapi.yaml # source-of-truth OpenAPI 3.0 document
 
 ## Frontend
 
-Маршруты: `/`, `/?scope=mine`, `/?scope=starred`, `/new`, `/snippets/:id/edit`, `/s/:slug`.
-Архитектура, дизайн-система и mock API описаны в [web/src](web/src) и [tailwind.config.ts](web/tailwind.config.ts). Сейчас фронтенд работает на in-memory mock-данных; контракт API совпадает с backend-эндпоинтами.
+Маршруты: `/`, `/?scope=mine`, `/?scope=starred`, `/new`, `/snippets/:id/edit`, `/s/:slug`, `/share/:token`.
+
+- **API-клиент**: [api-client.ts](web/src/lib/api-client.ts) — RFC 7807, Bearer access token, автоматический refresh на `401`.
+- **Auth**: Zustand-store в [auth-store.ts](web/src/features/auth/auth-store.ts), bootstrap через refresh-cookie, диалог входа/регистрации.
+- **Data**: TanStack Query hooks в [queries.ts](web/src/features/snippets/queries.ts) работают с реальным API; mock-сервис удалён.
+- **Dev proxy**: Vite проксирует `/api` на `http://127.0.0.1:8080`, поэтому cookies живут на origin фронтенда. Переопределение — `VITE_API_PROXY_TARGET` в `web/.env` (см. `web/.env.example`).
+- **Split deployment**: задайте `VITE_API_URL=https://api.example.com` при сборке.
+
+Локально:
+
+```bash
+cd web
+pnpm install
+pnpm dev
+```
+
+API должен быть запущен на `:8080` (или измените `VITE_API_PROXY_TARGET`).
 
 ## Дизайн
 
@@ -188,10 +207,9 @@ internal/api/openapi.yaml # source-of-truth OpenAPI 3.0 document
 
 ## Вне текущего среза
 
-- Подключение фронтенда к API и auth-сессия в UI.
 - Пароль на share-ссылку: поле `password_hash` есть в БД, API/UI ещё нет.
 - Per-user GitHub OAuth для Gist: сейчас используется серверный `GITHUB_TOKEN`.
-- Logout / `GET /api/auth/me`, rate limiting, seed-скрипт.
+- Публичная страница профиля `/u/:username`, rate limiting, seed-скрипт.
 - Meilisearch-режим (`SEARCH_ENGINE`), описанный в `docs/BENCHMARK.md`.
 
 ## Docs
