@@ -231,6 +231,18 @@ func (s *Service) ToggleStar(ctx context.Context, id uuid.UUID, viewerID uuid.UU
 	return StarResult{Starred: starred, Stars: stars}, nil
 }
 
+func (s *Service) Stats(ctx context.Context, viewerID *uuid.UUID) (Stats, error) {
+	return s.repo.Stats(ctx, viewerID)
+}
+
+func (s *Service) AuthorStats(ctx context.Context, username string) (AuthorStats, error) {
+	username = strings.ToLower(strings.TrimSpace(username))
+	if username == "" {
+		return AuthorStats{}, apperr.BadRequest("Username is required.")
+	}
+	return s.repo.AuthorStats(ctx, username)
+}
+
 func (s *Service) Tags(ctx context.Context, query string, limit int) ([]Tag, error) {
 	if limit <= 0 {
 		limit = 20

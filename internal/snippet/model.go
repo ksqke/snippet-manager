@@ -77,6 +77,18 @@ type StarResult struct {
 	Stars   int  `json:"stars"`
 }
 
+type Stats struct {
+	PublicSnippets int `json:"public_snippets"`
+	Languages      int `json:"languages"`
+	MySnippets     int `json:"my_snippets"`
+	Starred        int `json:"starred"`
+}
+
+type AuthorStats struct {
+	Snippets int `json:"snippets"`
+	Stars    int `json:"stars"`
+}
+
 type Repository interface {
 	Create(ctx context.Context, snippet *Snippet, tags []string) error
 	GetByID(ctx context.Context, id uuid.UUID, viewerID *uuid.UUID) (Snippet, error)
@@ -87,4 +99,6 @@ type Repository interface {
 	ToggleStar(ctx context.Context, snippetID uuid.UUID, userID uuid.UUID) (bool, int, error)
 	SlugExists(ctx context.Context, slug string) (bool, error)
 	ListTags(ctx context.Context, query string, limit int) ([]Tag, error)
+	Stats(ctx context.Context, viewerID *uuid.UUID) (Stats, error)
+	AuthorStats(ctx context.Context, username string) (AuthorStats, error)
 }

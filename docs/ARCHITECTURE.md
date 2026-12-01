@@ -53,6 +53,7 @@ text
 POST   /api/auth/register
 POST   /api/auth/login
 POST   /api/auth/refresh
+POST   /api/auth/logout
 
 GET    /api/snippets?q=&language=&tags=&sort=&cursor=
 POST   /api/snippets
@@ -65,6 +66,8 @@ GET    /api/share/:token            -> публичный read-only
 
 GET    /api/snippets/:id/export?format=file|gist
 GET    /api/tags                    -> автокомплит тегов
+GET    /api/stats                   -> счётчики библиотеки/пользователя
+GET    /api/users/:username/stats   -> публичная статистика автора
 POST   /api/snippets/:id/star
 
 Формат ошибок — RFC 7807 (application/problem+json).

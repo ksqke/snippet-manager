@@ -410,3 +410,43 @@ func mapSnippetWriteError(err error, operation string) error {
 	}
 	return fmt.Errorf("%s: %w", operation, err)
 }
+
+func (r *PostgresRepository) Stats(ctx context.Context, viewerID *uuid.UUID) (Stats, error) {
+	userID := uuid.Nil
+	if viewerID != nil {
+		userID = *viewerID
+	}
+
+	var stats Stats
+	err := r.pool.QueryRow(
+		ctx,
+		`SELECT
+		   (SELECT count(*)::int FROM snippets WHERE visibility = 'public'),
+		   (SELECT count(DISTINCT language)::int FROM snippets WHERE visibility = 'public'),
+		   (SELECT count(*)::int FROM snippets WHERE user_id = $1),
+		   (SELECT count(*)::int FROM stars WHERE user_id = $1)`,
+		userID,
+	).Scan(&stats.PublicSnippets, &stats.Languages, &stats.MySnippets, &stats.Starred)
+	if err != nil {
+		return Stats{}, fmt.Errorf("snippet stats: %w", err)
+	}
+	return stats, nil
+}
+
+func (r *PostgresRepository) AuthorStats(ctx context.Context, username string) (AuthorStats, error) {
+	var stats AuthorStats
+	err := r.pool.QueryRow(
+		ctx,
+		`SELECT
+		   count(*)::int,
+		   COALESCE(sum((SELECT count(*) FROM stars star_count WHERE star_count.snippet_id = s.id)), 0)::int
+		 FROM snippets s
+		 JOIN users u ON u.id = s.user_id
+		 WHERE u.username = $1 AND s.visibility = 'public'`,
+		username,
+	).Scan(&stats.Snippets, &stats.Stars)
+	if err != nil {
+		return AuthorStats{}, fmt.Errorf("author stats: %w", err)
+	}
+	return stats, nil
+}

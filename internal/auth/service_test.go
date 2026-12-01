@@ -208,3 +208,23 @@ func statusOf(err error) int {
 	}
 	return 0
 }
+
+func TestLogoutConsumesRefreshToken(t *testing.T) {
+	service, _ := newTestService()
+	ctx := context.Background()
+
+	result, err := service.Register(ctx, RegisterInput{
+		Email:    "logout@example.com",
+		Username: "logout_user",
+		Password: "correct-horse-battery",
+	})
+	if err != nil {
+		t.Fatalf("register: %v", err)
+	}
+
+	service.Logout(ctx, result.RefreshToken)
+
+	if _, err := service.Refresh(ctx, result.RefreshToken); statusOf(err) != 401 {
+		t.Fatalf("refresh after logout must be 401, got %v", err)
+	}
+}

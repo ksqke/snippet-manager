@@ -107,6 +107,14 @@ func (r *fakeRepository) ListTags(_ context.Context, _ string, _ int) ([]Tag, er
 	return []Tag{}, nil
 }
 
+func (r *fakeRepository) Stats(_ context.Context, _ *uuid.UUID) (Stats, error) {
+	return Stats{}, nil
+}
+
+func (r *fakeRepository) AuthorStats(_ context.Context, _ string) (AuthorStats, error) {
+	return AuthorStats{}, nil
+}
+
 func TestCreateNormalizesInputAndAvoidsSlugCollisions(t *testing.T) {
 	repo := newFakeRepository()
 	repo.slugs["use-debounced-value"] = true

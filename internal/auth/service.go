@@ -118,6 +118,13 @@ func (s *Service) Refresh(ctx context.Context, refreshToken string) (AuthResult,
 	return s.issue(ctx, user)
 }
 
+func (s *Service) Logout(ctx context.Context, refreshToken string) {
+	if refreshToken == "" {
+		return
+	}
+	_, _ = s.repo.ConsumeRefreshToken(ctx, HashRefreshToken(refreshToken))
+}
+
 func (s *Service) AuthenticateAccessToken(raw string) (Principal, error) {
 	principal, err := s.tokens.ParseAccess(raw)
 	if err != nil {

@@ -130,6 +130,51 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
 
+  /api/auth/logout:
+    post:
+      tags: [Auth]
+      summary: Sign out
+      description: Consumes the refresh token (best effort) and clears the cookie.
+      security:
+        - refreshCookie: []
+      responses:
+        '204':
+          description: Signed out. The refresh cookie is cleared.
+
+  /api/stats:
+    get:
+      tags: [Snippets]
+      summary: Library and viewer counters
+      description: Public counters for everyone; viewer counters when authenticated.
+      security:
+        - {}
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Aggregate counters.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewerStats'
+
+  /api/users/{username}/stats:
+    get:
+      tags: [Snippets]
+      summary: Public author counters
+      parameters:
+        - name: username
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Public snippet and star counts for an author.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthorStats'
+
   /api/snippets:
     get:
       tags: [Snippets, Search]
@@ -800,6 +845,28 @@ components:
         name:
           type: string
         count:
+          type: integer
+
+    ViewerStats:
+      type: object
+      required: [public_snippets, languages, my_snippets, starred]
+      properties:
+        public_snippets:
+          type: integer
+        languages:
+          type: integer
+        my_snippets:
+          type: integer
+        starred:
+          type: integer
+
+    AuthorStats:
+      type: object
+      required: [snippets, stars]
+      properties:
+        snippets:
+          type: integer
+        stars:
           type: integer
 
     TagsResponse:

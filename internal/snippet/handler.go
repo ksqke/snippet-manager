@@ -151,6 +151,24 @@ func (h *Handler) Star(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, http.StatusOK, result)
 }
 
+func (h *Handler) Stats(w http.ResponseWriter, r *http.Request) {
+	stats, err := h.service.Stats(r.Context(), viewerID(r))
+	if err != nil {
+		httpx.WriteProblem(w, r, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, stats)
+}
+
+func (h *Handler) AuthorStats(w http.ResponseWriter, r *http.Request) {
+	stats, err := h.service.AuthorStats(r.Context(), chi.URLParam(r, "username"))
+	if err != nil {
+		httpx.WriteProblem(w, r, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, stats)
+}
+
 func (h *Handler) Tags(w http.ResponseWriter, r *http.Request) {
 	limit, err := parseLimitParam(r.URL.Query().Get("limit"))
 	if err != nil {
